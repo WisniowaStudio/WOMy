@@ -234,8 +234,8 @@ function pstPanel(t,sv){
 /* ---------- statystyki ---------- */
 function agg(ms){const R={},Qa={},W={},L={};let n=0;GAME.forEach(r=>R[r]={rn:0,rw:0,sn:0,sw:0});
   ms.forEach(m=>(m.sets||[]).forEach(s=>(s.ra||[]).forEach(x=>{const o=R[x.r];if(!o)return;n++;
-    if(x.s){o.sn++;if(x.w)o.sw++}else{o.rn++;if(x.w)o.rw++;if(x.q){const q=Qa[x.q==='!'?'-':x.q]??={n:0,w:0};q.n++;if(x.w)q.w++}}
-    if(x.y){const b=x.w?W:L;b[x.y]=(b[x.y]||0)+1}})));return{R,Qa,W,L,n}}
+    if(x.s){o.sn++;if(x.w)o.sw++}else{o.rn++;if(x.w)o.rw++;const qk=x.q?(x.q==='!'?'-':x.q):'?',q=Qa[qk]??={n:0,w:0};q.n++;if(x.w)q.w++}
+    {const b=x.w?W:L,y=x.y||'Brak informacji';b[y]=(b[y]||0)+1}})));return{R,Qa,W,L,n}}
 const bar=(t,v,txt,c)=>`<div class="lbl"><span>${t}</span><span>${txt}</span></div><div class="trk"><i class="${c}" style="width:${Math.max(0,Math.min(100,v))}%"></i></div>`;
 function pagg(ms){const P={};ms.forEach(m=>(m.sets||[]).forEach(s=>(s.ps||[]).forEach(x=>{const o=P[x.p]??={};const k=x.k+':'+x.v;o[k]=(o[k]||0)+1})));return P}
 function pTable(ms){const P=pagg(ms),ids=Object.keys(P);if(!ids.length)return'';
@@ -250,11 +250,11 @@ function pTable(ms){const P=pagg(ms),ids=Object.keys(P);if(!ids.length)return'';
 function rStats(){
   const ms=STSEL==='all'?S.matches:S.matches.filter(m=>m.id===STSEL),a=agg(ms),pmOf=o=>2*(o.rw+o.sw)-(o.rn+o.sn),ptab=pTable(ms);
   const sel=`<label style="max-width:360px">Zakres<select id="stsel"><option value="all">Wszystkie mecze</option>${S.matches.map(m=>`<option value="${esc(m.id)}"${m.id===STSEL?' selected':''}>${esc(m.opp)} · ${esc(m.date)}</option>`).join('')}</select></label>`;
-  if(!a.n){$('#sbody').innerHTML=`<h2>Statystyki</h2>${sel}${ptab?'<div style="margin-top:16px">'+ptab+'</div>':''}<p class="mut" style="margin-top:14px">Brak danych. Nagrajcie mecz albo sparing w zakładce <a href="#mecz">Mecz na żywo</a>, a tu zobaczycie, w którym ustawieniu tracicie najwięcej punktów.</p>`;return}
+  if(!a.n){$('#sbody').innerHTML=`<h2>Statystyki</h2>${sel}${ptab?'<div style="margin-top:16px">'+ptab+'</div>':''}<p class="mut" style="margin-top:14px">Brak danych. Nagrajcie mecz albo sparing w zakładce <a href="#mecz">Mecze</a>, a tu zobaczycie, w którym ustawieniu tracicie najwięcej punktów.</p>`;return}
   const rs=GAME.filter(r=>a.R[r].rn+a.R[r].sn>0),worst=rs.reduce((p,r)=>pmOf(a.R[r])<pmOf(a.R[p])?r:p,rs[0]),best=rs.reduce((p,r)=>pmOf(a.R[r])>pmOf(a.R[p])?r:p,rs[0]);
   const T=Object.values(a.R).reduce((s,o)=>({rn:s.rn+o.rn,rw:s.rw+o.rw,sn:s.sn+o.sn,sw:s.sw+o.sw}),{rn:0,rw:0,sn:0,sw:0});
   const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
-  const reasons=(o,c)=>{const e=Object.entries(o).sort((x,y)=>y[1]-x[1]),mx=e[0]?.[1]||1;return e.length?e.map(([k,v])=>bar(esc(k),v/mx*100,v,c)).join(''):'<p class="mut">Otagujcie akcje przyciskami „dlaczego?”.</p>'};
+  const reasons=(o,c)=>{const e=Object.entries(o).sort((x,y)=>(x[0]==='Brak informacji')-(y[0]==='Brak informacji')||y[1]-x[1]),mx=Math.max(1,...e.map(x=>x[1]));return e.length?e.map(([k,v])=>bar(esc(k),v/mx*100,v,k==='Brak informacji'?'na':c)).join(''):'<p class="mut">Brak punktów w tym zakresie.</p>'};
   $('#sbody').innerHTML=`<h2>${worst===best?`Bilans ustawień: R${worst} (${sg(pmOf(a.R[worst]))})`:`Najsłabsze ustawienie: R${worst} (${sg(pmOf(a.R[worst]))}), najlepsze: R${best} (${sg(pmOf(a.R[best]))})`}</h2>
    <p class="mut">Bilans to punkty zdobyte minus stracone w danym ustawieniu. Najsłabsze ustawienie ćwiczcie na treningu najczęściej.</p>${sel}
    <div class="figs"><div class="fg"><span class="mut">Side-out</span><b>${pct(T.rw,T.rn)}%</b><span class="mut">${T.rw}/${T.rn} przy przyjęciu</span></div><div class="fg"><span class="mut">Break</span><b>${pct(T.sw,T.sn)}%</b><span class="mut">${T.sw}/${T.sn} przy zagrywce</span></div><div class="fg"><span class="mut">Akcje</span><b>${a.n}</b><span class="mut">${ms.length} ${ms.length===1?'mecz':'mecze/ów'}</span></div></div>
@@ -262,7 +262,7 @@ function rStats(){
    <div class="g2"><div><h3>Każde ustawienie</h3><p class="mut" style="font-size:14px">Side-out: % akcji wygranych, gdy przyjmujecie. Break: % wygranych przy własnej zagrywce.</p>
      ${GAME.map(r=>{const o=a.R[r],pm=pmOf(o);return`<div class="rrow"><b class="rl">R${r}</b><div>${bar('Side-out',pct(o.rw,o.rn),pct(o.rw,o.rn)+'% ('+o.rw+'/'+o.rn+')','so')}${bar('Break',pct(o.sw,o.sn),pct(o.sw,o.sn)+'% ('+o.sw+'/'+o.sn+')','br')}</div><b class="pm ${pm>0?'good':pm<0?'bad':''}">${sg(pm)}</b></div>`}).join('')}</div>
    <div><h3>Przyjęcie a punkt</h3><p class="mut" style="font-size:14px">Jak często wygrywacie akcję po danej jakości przyjęcia.</p>
-     ${QS.map(([k,n])=>{const q=a.Qa[k]||{n:0,w:0};return bar(`${k} ${n}`,pct(q.w,q.n),q.n?pct(q.w,q.n)+'% ('+q.w+'/'+q.n+')':'brak','so')}).join('')}
+     ${[...QS,['?','Brak informacji']].map(([k,n])=>{const q=a.Qa[k]||{n:0,w:0};if(k==='?'&&!q.n)return'';return bar(k==='?'?n:`${k} ${n}`,pct(q.w,q.n),q.n?pct(q.w,q.n)+'% ('+q.w+'/'+q.n+')':'brak',k==='?'?'na':'so')}).join('')}
      <h3 style="margin-top:22px">Skąd nasze punkty</h3>${reasons(a.W,'so')}<h3 style="margin-top:22px">Skąd punkty rywala</h3>${reasons(a.L,'br')}</div></div>`;
 }
 

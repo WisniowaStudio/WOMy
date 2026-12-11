@@ -11,7 +11,7 @@ Strona dla szkolnej drużyny siatkarskiej, która przygotowuje się do **WOMY �
 | Zakładka | Do czego służy |
 |---|---|
 | **Ustawienia R1–R6** | Interaktywne boisko w systemie 5-1 z libero. Przełączasz obrót i moment akcji: strefy, przyjęcie, zagrywkę i grę po przejściu. W przyjęciu przeciągasz żetony, żeby zapisać swój wariant. Przycisk „Odtwórz” animuje przejście na pozycje. |
-| **Mecz na żywo** | Jedna osoba z ławki klika „punkt dla nas” albo „punkt dla rywala”, a strona sama pilnuje obrotów. Opcjonalnie zapisujesz jakość przyjęcia (#, +, !, −) i powód punktu. |
+| **Mecze** | Jedna osoba z ławki klika „punkt dla nas” albo „punkt dla rywala”, a strona sama pilnuje obrotów. Szybki zapis: przyjęcie (błąd, pozytywne, idealne) albo zagrywka przy nazwisku, potem sposób zdobycia punktu i zawodnik i powód punktu. |
 | **Statystyki** | Side-out i break w każdym ustawieniu, bilans punktów, skuteczność po danej jakości przyjęcia, skąd biorą się punkty. Strona od razu pokazuje najsłabsze ustawienie. |
 | **Kalendarz** | Treningi, mecze i etapy WOMY. Każdy zaznacza „będę” albo „nie będę”, a u góry strony widać odliczanie do najbliższego meczu. |
 | **Rywale** | Notatki o drużynach: zagrywka, przyjęcie, atak i wasz plan na nich. |
