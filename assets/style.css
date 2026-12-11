@@ -126,6 +126,7 @@ a.lnk{display:inline-flex;align-items:center;text-decoration:none;color:var(--in
 @media(max-width:600px){.ev .x{justify-self:start;margin-top:4px}}
 .ev h3{overflow-wrap:anywhere}
 .view{scroll-margin-top:100px}
+.chs{color:var(--mut);font-weight:500}
 /* skład */
 .pencil{display:inline-grid;place-items:center;width:44px;height:44px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--mut);opacity:.7;transition:opacity .2s,color .2s,background .2s}.pencil:hover,.pencil:focus-visible{opacity:1;background:var(--card)}.pencil[aria-pressed=true]{color:var(--good);opacity:1}
 .pread{display:grid!important;grid-template-columns:48px minmax(0,1fr);gap:10px;align-items:center}.pnr{font:700 22px/1 "Barlow Condensed",Barlow,system-ui,sans-serif;color:var(--court);text-align:center}

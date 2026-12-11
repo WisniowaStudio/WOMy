@@ -58,7 +58,7 @@ const MODES=[['strefy','Strefy (formalnie)'],['przyjecie','Przyjęcie zagrywki']
 const order=()=>ORD.A;
 function zones(r){const k=(7-r)%6,m={};order().forEach((s,i)=>m[s]=((i-k)%6+6)%6+1);return m}
 const pl=id=>S.players.find(p=>p.id===id);
-const slotP=s=>pl(S.cfg.lineup?.[s]);
+let LUO=null;const slotP=s=>pl((LUO||S.cfg.lineup||{})[s]);
 const slotName=s=>slotP(s)?.name||RN[s];
 const slotTag=s=>{const p=slotP(s);return p&&String(p.num??'').trim()?String(p.num).trim().slice(0,3):SH[s]};
 /* przyjęcie zagrywki 5-1 według schematów trenera (P1…P6 = R1…R6), wariant A */
@@ -184,8 +184,8 @@ const AUTO={'rec:neg':[0,'Złe przyjęcie'],'blk:pkt':[1,'Blok'],'att:+':[1,'Ata
 const psLabel=x=>{const g=PS[x.k];return g?g[0]+' '+((g[1].find(v=>v[0]===x.v)||[])[1]||''):''};
 const pShort=id=>{const p=pl(id);if(!p)return'Usunięty zawodnik';const w=String(p.name||'').trim().split(/\s+/),n=w.length>1?w[0]+' '+w[w.length-1][0]+'.':w[0]||'';return(String(p.num??'').trim()?'#'+String(p.num).trim()+' ':'')+n};
 const pName=id=>{const p=pl(id);return p?(String(p.num??'').trim()?'#'+String(p.num).trim()+' ':'')+p.name:'Usunięty zawodnik'};
-const nextN=st=>1+Math.max(0,...(st.ra||[]).map(x=>x.n||0),...(st.ps||[]).map(x=>x.n||0));
-let SELP='',PEND=null,QREC='',MOREPS=false,NEWM=false,NEWE=false,NEWR=false,EDITP=false,EDITL=false;
+const nextN=st=>1+Math.max(0,...(st.ra||[]).map(x=>x.n||0),...(st.ps||[]).map(x=>x.n||0),...(st.sb||[]).map(x=>x.n||0));
+let SUB=null,SELP='',PEND=null,QREC='',MOREPS=false,NEWM=false,NEWE=false,NEWR=false,EDITP=false,EDITL=false;
 function quick(t,sv){
   const G=layout(t.rot,t.srv?'zagrywka':'gra'),fr=G.fr,pid=s=>slotP(s)?.id||'',nm=s=>slotP(s)?pShort(slotP(s).id):RN[s];
   let first;
@@ -208,7 +208,8 @@ function record({p,k,v,w,y}){const m=curMatch();if(!m)return;const M=plain(m);M.
   if(w===0||w===1){const t=setState(st);st.ra.push({r:t.rot,s:t.srv?1:0,q:t.srv?'':Q,w,y:y||'',n});Q='';QREC='';toast((w?'Punkt dla nas':'Punkt dla rywala')+(y?': '+y:''))}
   else if(p&&k)toast(pName(p)+': '+psLabel({k,v}));
   PEND=null;if(p&&k||w===0||w===1)saveMatch(M);else rMatch()}
-function rMatch(){
+function rMatch(){const m=curMatch();LUO=m&&m.lu?m.lu:null;try{rMatch0()}finally{LUO=null}}
+function rMatch0(){
   const el=$('#mbody'),m=curMatch();
   $('#plusm').hidden=!!m;$('#plusm').setAttribute('aria-expanded',NEWM);
   if(!m){
@@ -228,10 +229,16 @@ function rMatch(){
    ${quick(t,sv)}
    <div class="pts small"><button class="win" data-act="point" data-w="1">Punkt dla nas<small>bez szczegółów</small></button><button class="lose" data-act="point" data-w="0">Punkt dla rywala<small>bez szczegółów</small></button></div>
    ${last?`<div class="why"><span class="mut">Ostatnia akcja (${last.w?'nasz punkt':'punkt rywala'}), dlaczego?</span>${(last.w?WHY_W:WHY_L).map(y=>`<button class="chip${last.y===y?' on':''}" data-act="why" data-y="${esc(y)}">${y}</button>`).join('')}</div>`:''}
-   <div class="seg" style="margin-top:14px"><button data-act="undo"${last||(st.ps||[]).length?'':' disabled'}>Cofnij ostatnią akcję</button><button data-act="endm" data-confirm="Na pewno zakończyć?">Zakończ mecz</button></div>
+   <div class="seg" style="margin-top:14px"><button data-act="subt" aria-expanded="${!!SUB}">Zmiana zawodnika${(st.sb||[]).length?` · ${(st.sb||[]).length} w secie`:''}</button><button data-act="undo"${last||(st.ps||[]).length||(st.sb||[]).length?'':' disabled'}>Cofnij ostatnią akcję</button><button data-act="endm" data-confirm="Na pewno zakończyć?">Zakończ mecz</button></div>
+   ${SUB?subPanel(m):''}
    <details><summary><b>Następny set</b></summary><form class="form" id="nsf"><label>Zaczynamy w<select name="r0">${rotOpts(t.rot)}</select></label><label>Pierwsza zagrywka<select name="s0"><option value="0">Rywal</option><option value="1">My</option></select></label><button>Zacznij set ${m.sets.length+1}</button></form></details>
    <details id="moreps"${MOREPS?' open':''}><summary><b>Inne akcje zawodnika</b></summary>${pstPanel(t,sv)}</details>
-   <ul class="log">${[...(st.ra||[]).map((x,i)=>({n:x.n||0,i,h:`R${x.r} · ${x.s?'zagrywka':'przyjęcie'}${x.q?' '+esc(x.q):''} · ${x.w?'punkt':'strata'}${x.y?' · '+esc(x.y):''}`})),...(st.ps||[]).map((x,i)=>({n:x.n||0,i:i+.5,h:`${esc(pName(x.p))} · ${esc(psLabel(x))}`}))].sort((a,b)=>b.n-a.n||b.i-a.i).slice(0,8).map(x=>`<li>${x.h}</li>`).join('')}</ul>`;
+   <ul class="log">${[...(st.ra||[]).map((x,i)=>({n:x.n||0,i,h:`R${x.r} · ${x.s?'zagrywka':'przyjęcie'}${x.q?' '+esc(x.q):''} · ${x.w?'punkt':'strata'}${x.y?' · '+esc(x.y):''}`})),...(st.ps||[]).map((x,i)=>({n:x.n||0,i:i+.5,h:`${esc(pName(x.p))} · ${esc(psLabel(x))}`})),...(st.sb||[]).map((x,i)=>({n:x.n||0,i:i+.7,h:`<b>Zmiana:</b> ${esc(pName(x.in))} za ${x.out?esc(pName(x.out)):'—'} (${esc(RN[x.slot]||'')})`}))].sort((a,b)=>b.n-a.n||b.i-a.i).slice(0,8).map(x=>`<li>${x.h}</li>`).join('')}</ul>`;
+}
+function subPanel(m){
+  const lu=m.lu||S.cfg.lineup||{},used=new Set(Object.values(lu).filter(Boolean)),bench=[...S.players].filter(p=>!used.has(p.id)).sort(sortP);
+  if(!SUB.slot)return`<div class="pick"><span class="mut">Kto schodzi?</span>${SL.filter(s=>pl(lu[s])).map(s=>`<button class="chip" data-act="subout" data-s="${s}">${esc(pShort(lu[s]))} <span class="chs">· ${esc(RN[s])}</span></button>`).join('')}<button class="x" data-act="subt">Anuluj</button></div>`;
+  return`<div class="pick"><span class="mut">Kto wchodzi za ${esc(pShort(lu[SUB.slot]))} (${esc(RN[SUB.slot])})?</span>${bench.length?bench.map(p=>`<button class="chip" data-act="subin" data-p="${esc(p.id)}">${esc(pShort(p.id))}${p.pos?` <span class="chs">· ${esc(p.pos)}</span>`:''}</button>`).join(''):'<span class="mut">Brak zawodników na ławce. Dodaj ich w zakładce Skład.</span>'}<button class="x" data-act="subout" data-s="">Wstecz</button><button class="x" data-act="subt">Anuluj</button></div>`;
 }
 function pstPanel(t,sv){
   const L=layout(t.rot,t.srv?'zagrywka':'gra'),court=L.act.map(s=>slotP(s)).filter(Boolean),ids=new Set(court.map(p=>p.id)),rest=[...S.players].filter(p=>!ids.has(p.id)).sort(sortP);
@@ -325,12 +332,12 @@ function rSquad(){
   const pp=[...S.players].sort(sortP),lu=S.cfg.lineup||{};
   const popt=v=>'<option value="">— rola —</option>'+pp.map(p=>`<option value="${esc(p.id)}"${p.id===v?' selected':''}>${esc((p.num?'#'+p.num+' ':'')+p.name)}</option>`).join('');
   $('#kbody').innerHTML=`<label style="max-width:420px;margin-top:12px">Nazwa drużyny<input data-col="cfg" data-id="team" data-f="name" value="${esc(S.cfg.team?.name)}" placeholder="np. SP 12 Warszawa"></label>
-   <div class="g2"><div><div class="vhead"><h3>Zawodnicy (${pp.length})</h3><button class="pencil" data-act="editp" aria-pressed="${EDITP}" aria-label="${EDITP?'Zatwierdź zmiany zawodników':'Edytuj zawodników'}" title="${EDITP?'Zatwierdź zmiany':'Edytuj zawodników'}">${EDITP?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>'}</button></div>
+   <div class="g2"><div><div class="vhead"><h3>Ustawienie wyjściowe (R1)</h3><button class="pencil" data-act="editl" aria-pressed="${EDITL}" aria-label="${EDITL?'Zatwierdź ustawienie wyjściowe':'Edytuj ustawienie wyjściowe'}" title="${EDITL?'Zatwierdź zmiany':'Edytuj ustawienie wyjściowe'}">${EDITL?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>'}</button></div>
+     ${EDITL?SL.map(s=>`<label style="margin-top:8px">${RN[s]}<select data-lineup="${s}">${popt(lu[s])}</select></label>`).join(''):`<ul class="list">${SL.map(s=>{const p=pl(lu[s]);return`<li class="lread"><span class="mut">${RN[s]}</span>${p?`<b>${esc(pName(p.id))}</b>`:'<span class="mut">nie przypisano</span>'}</li>`}).join('')}</ul>`}</div>
+   <div><div class="vhead"><h3>Zawodnicy (${pp.length})</h3><button class="pencil" data-act="editp" aria-pressed="${EDITP}" aria-label="${EDITP?'Zatwierdź zmiany zawodników':'Edytuj zawodników'}" title="${EDITP?'Zatwierdź zmiany':'Edytuj zawodników'}">${EDITP?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>'}</button></div>
      <ul class="list">${EDITP?pp.map(p=>`<li class="prow"><input class="pnum" data-col="players" data-id="${esc(p.id)}" data-f="num" value="${esc(p.num)}" aria-label="Numer"><input data-col="players" data-id="${esc(p.id)}" data-f="name" class="pnm" value="${esc(p.name)}" aria-label="Imię i nazwisko">
      <select class="ppos" data-col="players" data-id="${esc(p.id)}" data-f="pos" aria-label="Pozycja">${POS.map(x=>`<option${x===p.pos?' selected':''}>${x}</option>`).join('')}</select><button class="x pdel" data-act="del" data-col="players" data-id="${esc(p.id)}">Usuń</button></li>`).join('')||'<li class="mut">Jeszcze nikogo. Dodaj pierwszą osobę poniżej.</li>':pp.map(p=>`<li class="pread"><span class="pnr">${esc(String(p.num??'').trim()||'–')}</span><span class="pnm2"><b>${esc(p.name)}</b><span class="mut">${esc(p.pos||'')}</span></span></li>`).join('')||'<li class="mut">Jeszcze nikogo. Kliknij ołówek obok nagłówka, żeby dodać zawodników.</li>'}</ul>
-     ${EDITP?`<form class="form" id="pf"><label>Nr<input name="num" inputmode="numeric"></label><label>Imię i nazwisko<input name="name" required></label><label>Pozycja<select name="pos">${POS.map(x=>`<option>${x}</option>`).join('')}</select></label><button>Dodaj zawodnika</button></form>`:''}</div>
-   <div><div class="vhead"><h3>Ustawienie wyjściowe (R1)</h3><button class="pencil" data-act="editl" aria-pressed="${EDITL}" aria-label="${EDITL?'Zatwierdź ustawienie wyjściowe':'Edytuj ustawienie wyjściowe'}" title="${EDITL?'Zatwierdź zmiany':'Edytuj ustawienie wyjściowe'}">${EDITL?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>'}</button></div>
-     ${EDITL?SL.map(s=>`<label style="margin-top:8px">${RN[s]}<select data-lineup="${s}">${popt(lu[s])}</select></label>`).join(''):`<ul class="list">${SL.map(s=>{const p=pl(lu[s]);return`<li class="lread"><span class="mut">${RN[s]}</span>${p?`<b>${esc(pName(p.id))}</b>`:'<span class="mut">nie przypisano</span>'}</li>`}).join('')}</ul>`}</div></div>
+     ${EDITP?`<form class="form" id="pf"><label>Nr<input name="num" inputmode="numeric"></label><label>Imię i nazwisko<input name="name" required></label><label>Pozycja<select name="pos">${POS.map(x=>`<option>${x}</option>`).join('')}</select></label><button>Dodaj zawodnika</button></form>`:''}</div></div>
    <div class="backup"><h3>Kopia zapasowa i przenoszenie danych</h3>
      <p class="mut">Pobierz plik z całą drużyną (skład, kalendarz, mecze, rywale) i wyślij go innym, np. na grupie. Po wczytaniu pliku ich strona będzie miała te same dane. Wpisy o tych samych nazwach zostaną nadpisane.</p>
      <div class="seg"><button data-act="export">Pobierz kopię (.json)</button><button data-act="copyjson">Kopiuj dane</button><label class="filebtn">Wczytaj kopię<input type="file" accept=".json,application/json" id="impfile"></label></div></div>`;
@@ -389,6 +396,11 @@ const ACT={
   qp:b=>{if(!PEND)return;const P=PEND;record({p:b.dataset.p,k:b.dataset.p?P.k:'',v:P.v,w:P.w,y:P.w===null?'':P.y})},
   qcancel:()=>{PEND=null;rMatch()},
   newm:()=>{NEWM=!NEWM;rMatch()},
+  subt:()=>{SUB=SUB?null:{};rMatch()},
+  subout:b=>{SUB={slot:b.dataset.s||''};if(!SUB.slot)SUB={};rMatch()},
+  subin:b=>{const m=curMatch();if(!m||!SUB?.slot)return;const M=plain(m);M.id=m.id;M.lu=M.lu||plain(S.cfg.lineup);const st=M.sets[M.sets.length-1];st.sb=st.sb||[];
+    const slot=SUB.slot,out=M.lu[slot]||'',inn=b.dataset.p;M.lu[slot]=inn;st.sb.push({n:nextN(st),slot,out,in:inn});SUB=null;SELP='';PEND=null;
+    toast('Zmiana: '+pShort(inn)+' za '+(out?pShort(out):'—'));saveMatch(M)},
   editl:()=>{const a=document.activeElement;if(a&&a.blur)a.blur();EDITL=!EDITL;setTimeout(rSquad,0)},
   editp:()=>{const a=document.activeElement;if(a&&a.blur)a.blur();EDITP=!EDITP;setTimeout(rSquad,0)},
   newe:()=>{NEWE=!NEWE;rCal();if(NEWE)$('#evf input[name=title]')?.focus()},
@@ -400,8 +412,9 @@ const ACT={
     const au=AUTO[k+':'+v];if(au){st.ra.push({r:t.rot,s:t.srv?1:0,q:t.srv?'':Q,w:au[0],y:au[1],n});Q='';toast((au[0]?'Punkt dla nas':'Punkt dla rywala')+': '+au[1])}
     else toast(pName(b.dataset.p)+': '+psLabel({k,v}));saveMatch(M)},
   why:b=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;const l=M.sets.at(-1).ra.at(-1);if(!l)return;l.y=l.y===b.dataset.y?'':b.dataset.y;saveMatch(M)},
-  undo:()=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;const st=M.sets.at(-1),ra=st.ra||(st.ra=[]),ps=st.ps||(st.ps=[]);
-    const ln=Math.max(ra.length?ra.at(-1).n||0:-1,ps.length?ps.at(-1).n||0:-1);if(ln<0)return;
+  undo:()=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;const st=M.sets.at(-1),ra=st.ra||(st.ra=[]),ps=st.ps||(st.ps=[]),sb=st.sb||(st.sb=[]);
+    const ln=Math.max(ra.length?ra.at(-1).n||0:-1,ps.length?ps.at(-1).n||0:-1,sb.length?sb.at(-1).n||0:-1);if(ln<0)return;
+    if(sb.length&&(sb.at(-1).n||0)===ln){const x=sb.pop();M.lu=M.lu||plain(S.cfg.lineup);M.lu[x.slot]=x.out;toast('Cofnięto zmianę');saveMatch(M);return}
     if(ra.length&&(ra.at(-1).n||0)===ln)ra.pop();while(ps.length&&(ps.at(-1).n||0)===ln)ps.pop();saveMatch(M)},
   endm:()=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.done=true;saveMatch(M);AM=null;LS.set('am',null);STSEL=m.id;location.hash='statystyki'},
   resume:b=>{AM=b.dataset.id;LS.set('am',AM);rMatch()},
@@ -418,7 +431,7 @@ main.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)r
   if((b.dataset.act==='del'||b.dataset.confirm)&&!b.dataset.armed){e.preventDefault();b.dataset.armed=1;const o=b.textContent;b.textContent=b.dataset.confirm||'Na pewno?';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=o}},3000);return}
   ACT[b.dataset.act]?.(b,e)});
 const FORMS={
-  mf:f=>{NEWM=false;const id=uid(),M={opp:f.get('opp').trim(),date:f.get('date')||today(),at:Date.now(),done:false,sets:[{r0:+f.get('r0'),s0:+f.get('s0'),ra:[]}]};AM=id;LS.set('am',id);put('matches',id,M)},
+  mf:f=>{NEWM=false;SUB=null;const id=uid(),M={lu:plain(S.cfg.lineup),opp:f.get('opp').trim(),date:f.get('date')||today(),at:Date.now(),done:false,sets:[{r0:+f.get('r0'),s0:+f.get('s0'),ra:[]}]};AM=id;LS.set('am',id);put('matches',id,M)},
   nsf:f=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.sets.push({r0:+f.get('r0'),s0:+f.get('s0'),ra:[]});Q='';saveMatch(M)},
   evf:f=>{NEWE=false;put('events',uid(),{type:f.get('type'),title:f.get('title').trim(),date:f.get('date'),time:f.get('time')||'',place:f.get('place').trim(),note:f.get('note').trim(),att:{}})},
   rvf:f=>{NEWR=false;put('rivals',uid(),{name:f.get('name').trim(),serve:'',recv:'',att:'',plan:''})},
