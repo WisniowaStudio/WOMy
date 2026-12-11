@@ -61,6 +61,13 @@ const pl=id=>S.players.find(p=>p.id===id);
 const slotP=s=>pl(S.cfg.lineup?.[s]);
 const slotName=s=>slotP(s)?.name||RN[s];
 const slotTag=s=>{const p=slotP(s);return p&&String(p.num??'').trim()?String(p.num).trim().slice(0,3):SH[s]};
+/* przyjęcie zagrywki 5-1 według schematów trenera (P1…P6 = R1…R6), wariant A */
+const RCV_A={1:{OPP:[.08,.627],MB1:[.36,.591],OH2:[.2,.786],L:[.5,.822],OH1:[.73,.786],S:[.92,.893]},
+  6:{OPP:[.72,.422],MB1:[.93,.537],OH2:[.12,.733],S:[.44,.68],L:[.36,.831],OH1:[.79,.786]},
+  5:{MB2:[.08,.502],S:[.22,.591],OPP:[.93,.564],OH2:[.27,.769],OH1:[.49,.831],L:[.84,.822]},
+  4:{S:[.07,.431],MB2:[.17,.546],OH2:[.22,.751],OH1:[.49,.742],L:[.75,.742],OPP:[.88,.884]},
+  3:{S:[.64,.413],MB2:[.94,.502],OH1:[.16,.68],L:[.43,.733],OH2:[.69,.706],OPP:[.5,.884]},
+  2:{S:[.87,.413],MB1:[.08,.537],OH1:[.24,.689],OH2:[.51,.751],L:[.79,.769],OPP:[.14,.893]}};
 function layout(r,mode){
   const z=zones(r),fr=s=>z[s]>=2&&z[s]<=4,P={};
   const bm=fr('MB1')?'MB2':'MB1';
@@ -71,17 +78,19 @@ function layout(r,mode){
     if(mode==='zagrywka'){act.forEach(s=>{if(fr(s))P[s][1]=.1});const sv=act.find(s=>z[s]===1);P[sv]=[.86,1.1]}}
   else if(mode==='przyjecie'){
     const rc=act.filter(s=>RC[s]==='p'||RC[s]==='l').sort((a,b)=>ZX[z[a]]-ZX[z[b]]||(fr(b)-fr(a)));
-    rc.forEach((s,i)=>P[s]=[[.2,.5,.8][i],fr(s)?.58:.66]);
+    const pre=S.cfg.lineup?.order!=='B'?RCV_A[r]:null;
+    if(pre)act.forEach(s=>P[s]=[...pre[s]]);
+    else{rc.forEach((s,i)=>P[s]=[[.2,.5,.8][i],fr(s)?.58:.66]);
     const pair={4:5,3:6,2:1,5:4,6:3,1:2},at=n=>act.find(s=>z[s]===n);
     act.filter(s=>!rc.includes(s)&&fr(s)).forEach(s=>{
       P[s]=[s==='S'?({4:.35,3:.62,2:.86})[z[s]]:z[s]===4?.1:ZX[z[s]],.08]});
     act.filter(s=>!rc.includes(s)&&!fr(s)).forEach(s=>{
       const c=at(pair[z[s]]);
       if(s==='S')P[s]=rc.includes(c)?[Math.min(.94,P[c][0]+.12),P[c][1]+.14]:[P[c][0]+(z[s]===5?.09:.07),.22];
-      else P[s]=[({1:.93,6:.65,5:.07})[z[s]],.88]});
+      else P[s]=[({1:.93,6:.65,5:.07})[z[s]],.88]})}
     const sv=S.cfg.receive?.['R'+r];
     if(sv)act.forEach(s=>{const p=sv[s];if(Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))P[s]=[p[0],p[1]]});
-    else repair(P,z,act,new Set(rc));
+    else if(!pre)repair(P,z,act,new Set(rc));
   }else act.forEach(s=>{const t=RC[s];
     P[s]=fr(s)?(t==='p'?[.17,.12]:t==='m'?[.5,.1]:[.83,.12]):(t==='l'||t==='m'?[.17,.8]:t==='p'?[.5,.88]:[.83,.8])});
   return{z,P,act,bm,useL,fr};
