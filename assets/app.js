@@ -168,6 +168,12 @@ const curMatch=()=>S.matches.find(m=>m.id===AM&&!m.done);
 const rotOpts=sel=>GAME.map(r=>`<option value="${r}"${r===sel?' selected':''}>R${r}</option>`).join('');
 const setsLine=m=>(m.sets||[]).map(s=>{const t=setState(s);return t.us+':'+t.them}).join(', ');
 function saveMatch(M){put('matches',M.id,plain(M))}
+const PS={rec:['Przyjęcie',[['neg','Negatywne'],['poz','Pozytywne'],['perf','Perfekcyjne']]],att:['Atak',[['+','+1'],['0','0'],['-','−1']]],blk:['Blok',[['pkt','Punktowy']]],srv:['Zagrywka',[['err','Błąd'],['poz','Pozytywna'],['as','As']]]};
+const AUTO={'blk:pkt':[1,'Blok'],'att:+':[1,'Atak'],'att:-':[0,'Błąd ataku'],'srv:as':[1,'As'],'srv:err':[0,'Błąd zagrywki']},RECQ={neg:'!',poz:'+',perf:'#'};
+const psLabel=x=>{const g=PS[x.k];return g?g[0]+' '+((g[1].find(v=>v[0]===x.v)||[])[1]||''):''};
+const pName=id=>{const p=pl(id);return p?(String(p.num??'').trim()?'#'+String(p.num).trim()+' ':'')+p.name:'Usunięty zawodnik'};
+const nextN=st=>1+Math.max(0,...(st.ra||[]).map(x=>x.n||0),...(st.ps||[]).map(x=>x.n||0));
+let SELP='';
 function rMatch(){
   const el=$('#mbody'),m=curMatch();
   if(!m){
@@ -183,10 +189,24 @@ function rMatch(){
    <div class="state"><span class="rbig">R${t.rot}</span><span><b>${t.srv?'Zagrywamy':'Przyjmujemy'}</b>${t.srv?' · zagrywa '+esc(slotName(sv)):''}</span><a href="#ustawienia" data-act="showrot" data-r="${t.rot}">Pokaż ustawienie</a></div>
    ${!t.srv?`<div class="why"><span class="mut">Jakość przyjęcia:</span>${QS.map(([k,n])=>`<button class="chip${Q===k?' on':''}" data-act="q" data-q="${k}">${k} ${n}</button>`).join('')}</div>`:''}
    <div class="pts"><button class="win" data-act="point" data-w="1">Punkt dla nas</button><button class="lose" data-act="point" data-w="0">Punkt dla rywala</button></div>
+   ${pstPanel(t,sv)}
    ${last?`<div class="why"><span class="mut">Ostatnia akcja (${last.w?'nasz punkt':'punkt rywala'}), dlaczego?</span>${(last.w?WHY_W:WHY_L).map(y=>`<button class="chip${last.y===y?' on':''}" data-act="why" data-y="${esc(y)}">${y}</button>`).join('')}</div>`:''}
-   <div class="seg" style="margin-top:14px"><button data-act="undo"${last?'':' disabled'}>Cofnij ostatnią akcję</button><button data-act="endm" data-confirm="Na pewno zakończyć?">Zakończ mecz</button></div>
+   <div class="seg" style="margin-top:14px"><button data-act="undo"${last||(st.ps||[]).length?'':' disabled'}>Cofnij ostatnią akcję</button><button data-act="endm" data-confirm="Na pewno zakończyć?">Zakończ mecz</button></div>
    <details><summary><b>Następny set</b></summary><form class="form" id="nsf"><label>Zaczynamy w<select name="r0">${rotOpts(t.rot)}</select></label><label>Pierwsza zagrywka<select name="s0"><option value="0">Rywal</option><option value="1">My</option></select></label><button>Zacznij set ${m.sets.length+1}</button></form></details>
-   <ul class="log">${(st.ra||[]).slice(-8).reverse().map(x=>`<li>R${x.r} · ${x.s?'zagrywka':'przyjęcie'}${x.q?' '+esc(x.q):''} · ${x.w?'punkt':'strata'}${x.y?' · '+esc(x.y):''}</li>`).join('')}</ul>`;
+   <ul class="log">${[...(st.ra||[]).map((x,i)=>({n:x.n||0,i,h:`R${x.r} · ${x.s?'zagrywka':'przyjęcie'}${x.q?' '+esc(x.q):''} · ${x.w?'punkt':'strata'}${x.y?' · '+esc(x.y):''}`})),...(st.ps||[]).map((x,i)=>({n:x.n||0,i:i+.5,h:`${esc(pName(x.p))} · ${esc(psLabel(x))}`}))].sort((a,b)=>b.n-a.n||b.i-a.i).slice(0,8).map(x=>`<li>${x.h}</li>`).join('')}</ul>`;
+}
+function pstPanel(t,sv){
+  const L=layout(t.rot,t.srv?'zagrywka':'gra'),court=L.act.map(s=>slotP(s)).filter(Boolean),ids=new Set(court.map(p=>p.id)),rest=[...S.players].filter(p=>!ids.has(p.id)).sort(sortP);
+  if(!S.players.length)return'<div class="pst"><h3>Statystyki zawodników</h3><p class="mut">Dodaj zawodników w zakładce Skład, żeby zapisywać ich akcje.</p></div>';
+  if(SELP&&!pl(SELP))SELP='';
+  const chip=(p,c)=>`<button class="chip${c?' court':''}${SELP===p.id?' on':''}" data-act="selp" data-p="${esc(p.id)}">${esc(pName(p.id))}</button>`;
+  const row=(k,pid)=>`<div class="why"><span class="mut">${PS[k][0]}</span>${PS[k][1].map(([v,n])=>`<button class="chip" data-act="ps" data-p="${esc(pid)}" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div>`;
+  const srvP=slotP(sv);
+  return`<div class="pst"><h3>Statystyki zawodników</h3>
+    ${t.srv&&srvP?`<div class="why"><span class="mut">Zagrywa ${esc(pName(srvP.id))}</span>${PS.srv[1].map(([v,n])=>`<button class="chip" data-act="ps" data-p="${esc(srvP.id)}" data-k="srv" data-v="${v}">${n}</button>`).join('')}</div>`:''}
+    <div class="seg pgrid" style="margin:8px 0 4px">${court.map(p=>chip(p,1)).join('')}${rest.length?rest.map(p=>chip(p,0)).join(''):''}</div>
+    ${court.length<6?'<p class="mut" style="font-size:14px">Przypisz zawodników do ról w zakładce Skład, żeby strona wiedziała, kto jest na boisku (obwódka) i kto zagrywa.</p>':''}
+    ${SELP?['rec','att','blk','srv'].map(k=>row(k,SELP)).join(''):'<p class="mut" style="font-size:14px">Wybierz zawodnika, potem jego akcję. As, błąd zagrywki, atak +1 i −1 oraz blok punktowy same dopisują punkt.</p>'}</div>`;
 }
 
 /* ---------- statystyki ---------- */
@@ -195,17 +215,28 @@ function agg(ms){const R={},Qa={},W={},L={};let n=0;GAME.forEach(r=>R[r]={rn:0,r
     if(x.s){o.sn++;if(x.w)o.sw++}else{o.rn++;if(x.w)o.rw++;if(x.q){const q=Qa[x.q]??={n:0,w:0};q.n++;if(x.w)q.w++}}
     if(x.y){const b=x.w?W:L;b[x.y]=(b[x.y]||0)+1}})));return{R,Qa,W,L,n}}
 const bar=(t,v,txt,c)=>`<div class="lbl"><span>${t}</span><span>${txt}</span></div><div class="trk"><i class="${c}" style="width:${Math.max(0,Math.min(100,v))}%"></i></div>`;
+function pagg(ms){const P={};ms.forEach(m=>(m.sets||[]).forEach(s=>(s.ps||[]).forEach(x=>{const o=P[x.p]??={};const k=x.k+':'+x.v;o[k]=(o[k]||0)+1})));return P}
+function pTable(ms){const P=pagg(ms),ids=Object.keys(P);if(!ids.length)return'';
+  const g=(o,k)=>o[k]||0,c=v=>v?`<b>${v}</b>`:'<span class="mut">0</span>';
+  ids.sort((a,b)=>{const pa=pl(a),pb=pl(b);return pa&&pb?sortP(pa,pb):pa?-1:1});
+  return`<h3 style="margin-top:8px">Statystyki zawodników</h3><p class="mut" style="font-size:14px">Skuteczność ataku = atak +1 / wszystkie ataki. Przyjęcie dobre = pozytywne + perfekcyjne / wszystkie przyjęcia.</p>
+  <div class="scroll"><table class="ptab"><thead><tr><th></th><th class="grp sep">Blok</th><th class="grp sep" colspan="4">Atak</th><th class="grp sep" colspan="3">Zagrywka</th><th class="grp sep" colspan="4">Przyjęcie</th></tr>
+  <tr><th>Zawodnik</th><th class="sep">pkt</th><th class="sep">+1</th><th>0</th><th>−1</th><th>skut.</th><th class="sep">błąd</th><th>poz.</th><th>as</th><th class="sep">neg.</th><th>poz.</th><th>perf.</th><th>dobre</th></tr></thead><tbody>
+  ${ids.map(id=>{const o=P[id],at=g(o,'att:+')+g(o,'att:0')+g(o,'att:-'),rc=g(o,'rec:neg')+g(o,'rec:poz')+g(o,'rec:perf');
+    return`<tr><td>${esc(pName(id))}</td><td class="sep">${c(g(o,'blk:pkt'))}</td><td class="sep">${c(g(o,'att:+'))}</td><td>${c(g(o,'att:0'))}</td><td>${c(g(o,'att:-'))}</td><td>${at?pct(g(o,'att:+'),at)+'%':'–'}</td>
+    <td class="sep">${c(g(o,'srv:err'))}</td><td>${c(g(o,'srv:poz'))}</td><td>${c(g(o,'srv:as'))}</td><td class="sep">${c(g(o,'rec:neg'))}</td><td>${c(g(o,'rec:poz'))}</td><td>${c(g(o,'rec:perf'))}</td><td>${rc?pct(g(o,'rec:poz')+g(o,'rec:perf'),rc)+'%':'–'}</td></tr>`}).join('')}</tbody></table></div>`}
 function rStats(){
-  const ms=STSEL==='all'?S.matches:S.matches.filter(m=>m.id===STSEL),a=agg(ms),pmOf=o=>2*(o.rw+o.sw)-(o.rn+o.sn);
+  const ms=STSEL==='all'?S.matches:S.matches.filter(m=>m.id===STSEL),a=agg(ms),pmOf=o=>2*(o.rw+o.sw)-(o.rn+o.sn),ptab=pTable(ms);
   const sel=`<label style="max-width:360px">Zakres<select id="stsel"><option value="all">Wszystkie mecze</option>${S.matches.map(m=>`<option value="${esc(m.id)}"${m.id===STSEL?' selected':''}>${esc(m.opp)} · ${esc(m.date)}</option>`).join('')}</select></label>`;
-  if(!a.n){$('#sbody').innerHTML=`<h2>Statystyki według ustawień</h2>${sel}<p class="mut" style="margin-top:14px">Brak danych. Nagrajcie mecz albo sparing w zakładce <a href="#mecz">Mecz na żywo</a>, a tu zobaczycie, w którym ustawieniu tracicie najwięcej punktów.</p>`;return}
+  if(!a.n){$('#sbody').innerHTML=`<h2>Statystyki</h2>${sel}${ptab?'<div style="margin-top:16px">'+ptab+'</div>':''}<p class="mut" style="margin-top:14px">Brak danych. Nagrajcie mecz albo sparing w zakładce <a href="#mecz">Mecz na żywo</a>, a tu zobaczycie, w którym ustawieniu tracicie najwięcej punktów.</p>`;return}
   const rs=GAME.filter(r=>a.R[r].rn+a.R[r].sn>0),worst=rs.reduce((p,r)=>pmOf(a.R[r])<pmOf(a.R[p])?r:p,rs[0]),best=rs.reduce((p,r)=>pmOf(a.R[r])>pmOf(a.R[p])?r:p,rs[0]);
   const T=Object.values(a.R).reduce((s,o)=>({rn:s.rn+o.rn,rw:s.rw+o.rw,sn:s.sn+o.sn,sw:s.sw+o.sw}),{rn:0,rw:0,sn:0,sw:0});
   const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
   const reasons=(o,c)=>{const e=Object.entries(o).sort((x,y)=>y[1]-x[1]),mx=e[0]?.[1]||1;return e.length?e.map(([k,v])=>bar(esc(k),v/mx*100,v,c)).join(''):'<p class="mut">Otagujcie akcje przyciskami „dlaczego?”.</p>'};
-  $('#sbody').innerHTML=`<h2>Najsłabsze ustawienie: R${worst} (${sg(pmOf(a.R[worst]))}), najlepsze: R${best} (${sg(pmOf(a.R[best]))})</h2>
+  $('#sbody').innerHTML=`<h2>${worst===best?`Bilans ustawień: R${worst} (${sg(pmOf(a.R[worst]))})`:`Najsłabsze ustawienie: R${worst} (${sg(pmOf(a.R[worst]))}), najlepsze: R${best} (${sg(pmOf(a.R[best]))})`}</h2>
    <p class="mut">Bilans to punkty zdobyte minus stracone w danym ustawieniu. Najsłabsze ustawienie ćwiczcie na treningu najczęściej.</p>${sel}
    <div class="figs"><div class="fg"><span class="mut">Side-out</span><b>${pct(T.rw,T.rn)}%</b><span class="mut">${T.rw}/${T.rn} przy przyjęciu</span></div><div class="fg"><span class="mut">Break</span><b>${pct(T.sw,T.sn)}%</b><span class="mut">${T.sw}/${T.sn} przy zagrywce</span></div><div class="fg"><span class="mut">Akcje</span><b>${a.n}</b><span class="mut">${ms.length} ${ms.length===1?'mecz':'mecze/ów'}</span></div></div>
+   ${ptab}
    <div class="g2"><div><h3>Każde ustawienie</h3><p class="mut" style="font-size:14px">Side-out: % akcji wygranych, gdy przyjmujecie. Break: % wygranych przy własnej zagrywce.</p>
      ${GAME.map(r=>{const o=a.R[r],pm=pmOf(o);return`<div class="rrow"><b class="rl">R${r}</b><div>${bar('Side-out',pct(o.rw,o.rn),pct(o.rw,o.rn)+'% ('+o.rw+'/'+o.rn+')','so')}${bar('Break',pct(o.sw,o.sn),pct(o.sw,o.sn)+'% ('+o.sw+'/'+o.sn+')','br')}</div><b class="pm ${pm>0?'good':pm<0?'bad':''}">${sg(pm)}</b></div>`}).join('')}</div>
    <div><h3>Przyjęcie a punkt</h3><p class="mut" style="font-size:14px">Jak często wygrywacie akcję po danej jakości przyjęcia.</p>
@@ -308,9 +339,17 @@ const ACT={
   showrot:b=>{CR.r=+b.dataset.r;CR.mode='przyjecie'},
   q:b=>{Q=Q===b.dataset.q?'':b.dataset.q;rMatch()},
   point:b=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;const st=M.sets[M.sets.length-1];st.ra=st.ra||[];const t=setState(st);
-    st.ra.push({r:t.rot,s:t.srv?1:0,q:t.srv?'':Q,w:b.dataset.w==='1'?1:0,y:''});Q='';saveMatch(M)},
+    st.ra.push({r:t.rot,s:t.srv?1:0,q:t.srv?'':Q,w:b.dataset.w==='1'?1:0,y:'',n:nextN(st)});Q='';saveMatch(M)},
+  selp:b=>{SELP=SELP===b.dataset.p?'':b.dataset.p;rMatch()},
+  ps:b=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;const st=M.sets[M.sets.length-1];st.ra=st.ra||[];st.ps=st.ps||[];
+    const n=nextN(st),k=b.dataset.k,v=b.dataset.v;st.ps.push({p:b.dataset.p,k,v,n});
+    const t=setState(st);if(k==='rec'&&!t.srv)Q=RECQ[v]||'';
+    const au=AUTO[k+':'+v];if(au){st.ra.push({r:t.rot,s:t.srv?1:0,q:t.srv?'':Q,w:au[0],y:au[1],n});Q='';toast((au[0]?'Punkt dla nas':'Punkt dla rywala')+': '+au[1])}
+    else toast(pName(b.dataset.p)+': '+psLabel({k,v}));saveMatch(M)},
   why:b=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;const l=M.sets.at(-1).ra.at(-1);if(!l)return;l.y=l.y===b.dataset.y?'':b.dataset.y;saveMatch(M)},
-  undo:()=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.sets.at(-1).ra.pop();saveMatch(M)},
+  undo:()=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;const st=M.sets.at(-1),ra=st.ra||(st.ra=[]),ps=st.ps||(st.ps=[]);
+    const ln=Math.max(ra.length?ra.at(-1).n||0:-1,ps.length?ps.at(-1).n||0:-1);if(ln<0)return;
+    if(ra.length&&(ra.at(-1).n||0)===ln)ra.pop();while(ps.length&&(ps.at(-1).n||0)===ln)ps.pop();saveMatch(M)},
   endm:()=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.done=true;saveMatch(M);AM=null;LS.set('am',null);STSEL=m.id;location.hash='statystyki'},
   resume:b=>{AM=b.dataset.id;LS.set('am',AM);rMatch()},
   stview:b=>{STSEL=b.dataset.id;location.hash='statystyki'},

@@ -52,6 +52,8 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:500}
 .state{display:flex;gap:14px;align-items:center;margin:16px 0;flex-wrap:wrap}.rbig{font:700 44px/1 "Barlow Condensed";background:var(--court);color:#fff;padding:4px 14px;border-radius:10px}
 .pts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.pts button{min-height:96px;font:700 26px "Barlow Condensed";border:0;color:#fff}.win{background:var(--good)}.lose{background:var(--bad)}
 .why{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.pst{background:var(--card);border-radius:14px;padding:14px 16px;margin:14px 0}.pst h3{font-size:20px;margin-bottom:8px}.pst .why{margin:6px 0}.pst .why>.mut{min-width:84px}
+.pgrid .chip{min-width:64px}.pgrid .chip.court{border-color:var(--court)}.ptab{border-collapse:collapse;width:100%;font-size:15px;margin-top:8px}.ptab th,.ptab td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.ptab th{font-size:13px;color:var(--mut);font-weight:600}.ptab td:first-child,.ptab th:first-child{text-align:left}.ptab .grp{text-align:center;border-bottom:2px solid var(--line)}.ptab .sep{border-left:1px solid var(--line)}.ptab b{font-weight:700}
 .log{list-style:none;padding:0;margin:14px 0 0;font-size:14px;color:var(--mut)}.log li{padding:4px 0;border-bottom:1px solid var(--line)}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;align-items:end;background:var(--card);padding:16px;border-radius:14px;margin:14px 0}
 .list{list-style:none;padding:0;margin:0}.list>li{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
