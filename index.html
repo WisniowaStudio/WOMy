@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Centrum drużyny siatkówki</title>
+<meta name="description" content="Centrum szkolnej drużyny siatkówki: interaktywne ustawienia R1–R6 (5-1 z libero), zapis meczu na żywo ze statystykami według rotacji, kalendarz z obecnością, notatki o rywalach i lista rzeczy przed turniejem.">
+<meta name="theme-color" content="#123b73">
+<meta property="og:title" content="Centrum drużyny siatkówki">
+<meta property="og:description" content="Ustawienia R1–R6, mecz na żywo, statystyki, kalendarz i przygotowanie do WOMY.">
+<meta property="og:image" content="docs/screenshot.png">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top band">
+  <div><h1 id="teamName">Nasza drużyna</h1><p class="sub">Centrum drużyny · cel: WOMY Warszawa</p></div>
+  <div class="next" id="next"><span class="big">—</span><span>Dodaj mecze w kalendarzu</span></div>
+  <label class="me">Jestem <select id="me"><option value="">— wybierz —</option></select></label>
+  <div class="stat" id="stat">Łączenie z danymi drużyny…</div>
+</header>
+<nav class="tabs scroll" id="tabs" aria-label="Sekcje">
+  <a href="#ustawienia">Ustawienia R1–R6</a><a href="#mecz">Mecz na żywo</a><a href="#statystyki">Statystyki</a><a href="#kalendarz">Kalendarz</a><a href="#rywale">Rywale</a><a href="#przygotowanie">Przygotowanie</a><a href="#sklad">Skład</a>
+</nav>
+
+<main id="main">
+
+<section class="view band wrap" id="v-ustawienia">
+  <div class="cgrid">
+    <div>
+      <svg id="court" viewBox="0 0 300 350" role="img" aria-label="Boisko z ustawieniem zawodników">
+        <rect width="300" height="350" fill="#1a4f96"/>
+        <rect x="15" y="40" width="270" height="270" fill="#ef8a3a"/>
+        <rect x="15" y="40" width="270" height="90" fill="#e67d2e"/>
+        <g stroke="#fff" stroke-width="2" fill="none"><rect x="15" y="40" width="270" height="270"/><line x1="15" y1="130" x2="285" y2="130"/></g>
+        <rect x="4" y="33" width="292" height="7" fill="#0f1c2e"/><rect x="4" y="30" width="292" height="3" fill="#fff"/>
+        <text x="150" y="21" fill="#c9d7ee" font-size="11" font-family="Barlow" text-anchor="middle">Siatka · strona rywala</text>
+        <text x="150" y="343" fill="#c9d7ee" font-size="10" font-family="Barlow" text-anchor="middle">Linia końcowa i pole zagrywki</text>
+        <g class="zn" id="zn"></g><g id="toks"></g>
+      </svg>
+      <div class="legend"><span><i style="background:var(--ball)"></i>Rozgrywający</span><span><i style="background:#c2185b"></i>Atakujący</span><span><i style="background:#1a4f96"></i>Przyjmujący</span><span><i style="background:#0f1c2e;outline:1px solid #888"></i>Środkowy</span><span><i style="background:#24a866"></i>Libero</span></div>
+    </div>
+    <div>
+      <p class="mut" style="margin-bottom:6px">Ustawienie (kolejność w meczu)</p><div class="seg" id="rots"></div>
+      <p class="mut" style="margin-bottom:6px">Moment akcji</p><div class="seg" id="modes"></div>
+      <div class="seg"><button data-act="play">Odtwórz: przyjęcie → gra</button><button data-act="rotnext">Następny obrót</button></div>
+      <div class="info" id="rinfo"></div>
+    </div>
+  </div>
+</section>
+
+<section class="view band wrap" id="v-mecz" hidden>
+  <h2>Mecz na żywo</h2>
+  <p class="mut">Jedna osoba z ławki klika po każdej akcji. Strona sama pilnuje obrotów i zapisuje, w którym ustawieniu padł punkt.</p>
+  <div id="mbody"></div>
+</section>
+
+<section class="view band wrap" id="v-statystyki" hidden>
+  <div id="sbody"></div>
+</section>
+
+<section class="view band wrap" id="v-kalendarz" hidden>
+  <h2>Kalendarz i obecność</h2>
+  <p class="mut">Treningi, mecze i etapy WOMY. Wybierz u góry, kim jesteś, i zaznacz, czy będziesz.</p>
+  <div id="cbody"></div>
+</section>
+
+<section class="view band wrap" id="v-rywale" hidden>
+  <h2>Rywale</h2>
+  <p class="mut">Co wiecie o drużynach, z którymi gracie lub które oglądaliście. Zapisuje się po wyjściu z pola.</p>
+  <div id="rbody"></div>
+</section>
+
+<section class="view band wrap" id="v-przygotowanie" hidden>
+  <h2>Przygotowanie</h2>
+  <div id="pbody"></div>
+</section>
+
+<section class="view band wrap" id="v-sklad" hidden>
+  <h2>Skład i ustawienie wyjściowe</h2>
+  <div id="kbody"></div>
+</section>
+</main>
+
+<footer class="foot band"><span>Centrum drużyny siatkówki · przygotowania do WOMY Warszawa</span><span><a href="https://github.com/nikodynn/druzyna-siatkowka">Kod na GitHubie</a></span></footer>
+<div id="toast" role="status"></div>
+
+<script src="assets/app.js"></script>
+</body>
+</html>

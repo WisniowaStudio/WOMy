@@ -1,0 +1,308 @@
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const plain=o=>{const c=JSON.parse(JSON.stringify(o||{}));delete c.id;return c};
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const pd=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y||2000,(m||1)-1,d||1)};
+const dd=s=>Math.round((pd(s)-pd(today()))/864e5);
+const MON=['sty','lut','mar','kwi','maj','cze','lip','sie','wrz','paź','lis','gru'],WD=['nd','pn','wt','śr','cz','pt','sb'];
+const TYPE={trening:'Trening',mecz:'Mecz',womy:'WOMY',inne:'Inne'};
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+
+/* ---------- dane ---------- */
+const S={players:[],events:[],matches:[],rivals:[],cfg:{},checks:{}};
+let DB=null,ME=LS.get('me',''),AM=LS.get('am',null),Q='',STSEL='all';
+const KEY='druzyna-siatkowka-v1',COLS=['players','events','matches','rivals','cfg','checks'];
+const local={},lsubs={};
+function loadLocal(){try{const raw=JSON.parse(localStorage.getItem(KEY)||'{}');COLS.forEach(c=>{local[c]=new Map(Object.entries(raw[c]&&typeof raw[c]==='object'?raw[c]:{}))})}catch(e){}}
+loadLocal();
+function persist(){try{const o={};COLS.forEach(c=>o[c]=Object.fromEntries(local[c]||new Map()));localStorage.setItem(KEY,JSON.stringify(o))}catch(e){toast('Przeglądarka nie pozwala zapisać danych na tym urządzeniu.')}}
+addEventListener('storage',e=>{if(e.key===KEY&&!DB){loadLocal();COLS.forEach(c=>lsubs[c]?.())}});
+let toastT;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),3500)}
+const STAT={load:'Łączenie z danymi drużyny…',ok:'Dane drużyny zsynchronizowane: każdy widzi to samo.',slow:'Nie udało się jeszcze połączyć: dane mogą być nieaktualne.',err:'Brak połączenia z danymi drużyny.',local:'Dane zapisują się na tym urządzeniu. Żeby przenieść je na inny telefon, użyj kopii zapasowej w zakładce Skład.'};
+const setStatus=k=>{$('#stat').textContent=STAT[k]};
+function fail(e){const c=e&&e.code;toast(c==='invalid_argument'?'Nie masz uprawnień do zapisu. Poproś właściciela strony o dostęp z edycją.':c==='quota_exceeded'?'Baza danych jest pełna. Usuńcie stare mecze lub wydarzenia.':'Nie udało się zapisać. Spróbuj ponownie.')}
+function sub(col){
+  const apply=rows=>{if(col==='cfg'||col==='checks'){const o={};rows.forEach(r=>o[r.id]=r);S[col]=o}else S[col]=rows;changed()};
+  if(DB){const t=setTimeout(()=>setStatus('slow'),10000);
+    DB.collection(col).onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(t);setStatus('ok')}apply(s.docs.map(d=>({...d.data(),id:d.id})))},()=>{clearTimeout(t);setStatus('err')});
+  }else{lsubs[col]=()=>apply([...(local[col]||new Map()).entries()].map(([id,d])=>({...d,id})));lsubs[col]()}
+}
+const ready=(async()=>{await 0;try{if(window.claude&&claude.use)DB=await claude.use('db')}catch(e){DB=null}
+  setStatus(DB?'load':'local');COLS.forEach(sub)})();
+const busy={},nxt={};
+async function put(col,id,data){await ready;
+  if(!DB){(local[col]??=new Map()).set(id,JSON.parse(JSON.stringify(data)));persist();lsubs[col]?.();return}
+  const k=col+'/'+id;nxt[k]=data;if(busy[k])return;busy[k]=1;
+  try{while(nxt[k]){const d=nxt[k];nxt[k]=null;await DB.collection(col).doc(id).set(d)}}catch(e){nxt[k]=null;fail(e)}finally{busy[k]=0}}
+function merge(a,b){const o={...a};for(const k in b)o[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])?merge(a[k]||{},b[k]):b[k];return o}
+async function upd(col,id,patch){await ready;
+  if(!DB){const m=local[col]??=new Map();m.set(id,merge(m.get(id)||{},patch));persist();lsubs[col]?.();return}
+  try{await DB.collection(col).doc(id).update(patch)}catch(e){fail(e)}}
+async function del(col,id){await ready;if(!DB){local[col]?.delete(id);persist();lsubs[col]?.();return}try{await DB.collection(col).doc(id).delete()}catch(e){fail(e)}}
+const getDoc=(col,id)=>col==='cfg'||col==='checks'?S[col][id]:S[col].find(x=>x.id===id);
+
+/* ---------- ustawienia 5-1 ---------- */
+const SL=['S','OH1','MB1','OPP','OH2','MB2','L'];
+const SH={S:'R',OPP:'A',OH1:'P1',OH2:'P2',MB1:'Ś1',MB2:'Ś2',L:'L'};
+const RN={S:'Rozgrywający',OPP:'Atakujący',OH1:'Przyjmujący 1',OH2:'Przyjmujący 2',MB1:'Środkowy 1',MB2:'Środkowy 2',L:'Libero'};
+const RC={S:'s',OPP:'a',OH1:'p',OH2:'p',MB1:'m',MB2:'m',L:'l'};
+const ORD={A:['S','OH1','MB1','OPP','OH2','MB2'],B:['S','MB1','OH1','OPP','MB2','OH2']};
+const ZX={1:.83,2:.83,3:.5,4:.17,5:.17,6:.5},ZY={1:.8,2:.16,3:.16,4:.16,5:.8,6:.8};
+const GAME=[1,6,5,4,3,2],nextRot=z=>z===1?6:z-1;
+const MODES=[['strefy','Strefy (formalnie)'],['przyjecie','Przyjęcie zagrywki'],['zagrywka','Nasza zagrywka'],['gra','Gra po przejściu']];
+const order=()=>ORD[S.cfg.lineup?.order==='B'?'B':'A'];
+function zones(r){const k=(7-r)%6,m={};order().forEach((s,i)=>m[s]=((i-k)%6+6)%6+1);return m}
+const pl=id=>S.players.find(p=>p.id===id);
+const slotP=s=>pl(S.cfg.lineup?.[s]);
+const slotName=s=>slotP(s)?.name||RN[s];
+const slotTag=s=>{const p=slotP(s);return p&&String(p.num??'').trim()?String(p.num).trim().slice(0,3):SH[s]};
+function layout(r,mode){
+  const z=zones(r),fr=s=>z[s]>=2&&z[s]<=4,P={};
+  const bm=fr('MB1')?'MB2':'MB1';
+  const useL=mode!=='strefy'&&!(mode==='zagrywka'&&z[bm]===1);
+  if(useL)z.L=z[bm];
+  const act=Object.keys(z).filter(s=>!(useL&&s===bm));
+  if(mode==='strefy'||mode==='zagrywka'){act.forEach(s=>P[s]=[ZX[z[s]],ZY[z[s]]]);
+    if(mode==='zagrywka'){act.forEach(s=>{if(fr(s))P[s][1]=.1});const sv=act.find(s=>z[s]===1);P[sv]=[.86,1.1]}}
+  else if(mode==='przyjecie'){
+    const rc=act.filter(s=>RC[s]==='p'||RC[s]==='l').sort((a,b)=>ZX[z[a]]-ZX[z[b]]||(fr(b)-fr(a)));
+    rc.forEach((s,i)=>P[s]=[[.2,.5,.8][i],fr(s)?.6:.68]);
+    act.filter(s=>!rc.includes(s)).forEach(s=>{
+      if(fr(s))P[s]=[ZX[z[s]],.07];
+      else if(s==='S')P[s]=({1:[.9,.42],6:[.62,.4],5:[.36,.4]})[z[s]];
+      else P[s]=[ZX[z[s]],.92]});
+    const sv=S.cfg.receive?.['R'+r];
+    if(sv)act.forEach(s=>{const p=sv[s];if(Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))P[s]=[p[0],p[1]]});
+  }else act.forEach(s=>{const t=RC[s];
+    P[s]=fr(s)?(t==='p'?[.17,.12]:t==='m'?[.5,.1]:[.83,.12]):(t==='l'||t==='m'?[.17,.8]:t==='p'?[.5,.88]:[.83,.8])});
+  return{z,P,act,bm,useL,fr};
+}
+const CR={r:1,mode:'strefy'};
+const cx=x=>15+x*270,cy=y=>40+y*270;
+$('#zn').innerHTML=[1,2,3,4,5,6].map(z=>`<text x="${cx(ZX[z])}" y="${cy(ZY[z])+10}">${z}</text>`).join('');
+$('#toks').innerHTML=SL.map(s=>`<g class="tok r-${RC[s]}" id="tok-${s}" data-s="${s}" style="transform:translate(150px,175px);opacity:0"><circle r="17"/><text class="t1" dy="5"></text><text class="t2" y="31"></text></g>`).join('');
+let LAY=null;
+function drawCourt(){
+  const L=LAY=layout(CR.r,CR.mode);
+  SL.forEach(s=>{const g=$('#tok-'+s);let p=L.P[s],o=1;
+    if(!p){o=0;p=s==='L'?L.P[L.bm]:s===L.bm?L.P.L:null}
+    if(p)g.style.transform=`translate(${cx(p[0]).toFixed(1)}px,${cy(p[1]).toFixed(1)}px)`;
+    g.style.opacity=o;g.querySelector('.t1').textContent=slotTag(s);g.querySelector('.t2').textContent=slotP(s)?.name||RN[s].split(' ')[0]});
+  $('#zn').style.opacity=CR.mode==='strefy'||CR.mode==='zagrywka'?1:0;
+  $('#court').classList.toggle('drag',CR.mode==='przyjecie');
+}
+function rCourt(){
+  $('#rots').innerHTML=GAME.map(r=>`<button class="chip" data-act="rot" data-r="${r}" aria-pressed="${CR.r===r}">R${r}</button>`).join('');
+  $('#modes').innerHTML=MODES.map(([k,t])=>`<button class="chip" data-act="mode" data-m="${k}" aria-pressed="${CR.mode===k}">${t}</button>`).join('');
+  drawCourt();
+  const {z,act,fr}=LAY,r=CR.r,byZ=zs=>zs.map(n=>{const s=act.find(x=>z[x]===n)||Object.keys(z).find(x=>z[x]===n&&x!=='L');return esc(slotName(s))}).join(' · ');
+  const srv=Object.keys(z).find(s=>z[s]===1&&s!=='L');
+  const sFront=fr('S'),saved=!!S.cfg.receive?.['R'+r];
+  const tips={strefy:'Tak musicie stać w chwili zagrywki. Zasada: każdy z przodu stoi bliżej siatki niż jego „para” z tyłu (4–5, 3–6, 2–1), a w rzędzie zachowujecie kolejność lewo–prawo.',
+    przyjecie:`Przyjmują: ${esc(slotName('OH1'))}, ${esc(slotName('OH2'))} i libero. ${sFront?'Rozgrywający jest z przodu i czeka przy siatce.':'Rozgrywający wybiega z tyłu do siatki.'} <b>Przeciągnij żetony</b>, żeby ustawić wasz wariant przyjęcia. ${DB?'Zapisze się dla całej drużyny.':'Zapisze się na tym urządzeniu.'}${saved?` <button class="x" data-act="rreset">Przywróć domyślne</button>`:''}`,
+    zagrywka:`Zagrywa: <b>${esc(slotName(srv))}</b>. Libero nie zagrywa za środkowego, chyba że wasz regulamin na to pozwala. Po uderzeniu piłki wszyscy przechodzą na swoje pozycje.`,
+    gra:'Pozycje po przejściu: z przodu przyjmujący na lewym skrzydle, środkowy w środku, rozgrywający lub atakujący po prawej. Z tyłu libero na 5, przyjmujący na 6, rozgrywający lub atakujący na 1.'};
+  $('#rinfo').innerHTML=`<h3>R${r} · rozgrywający w strefie ${r}</h3>
+    <div class="rows"><span class="mut">Przód 4–3–2</span><b>${byZ([4,3,2])}</b><span class="mut">Tył 5–6–1</span><b>${byZ([5,6,1])}</b><span class="mut">Zagrywa</span><b>${esc(slotName(srv))}</b><span class="mut">Atakujący z przodu</span><b>${sFront?'2 (rozgrywający z przodu, trudniejsze ustawienie)':'3 (rozgrywający z tyłu)'}</b></div>
+    <div class="tip">${tips[CR.mode]}</div>
+    <p class="mut" style="margin-top:10px;font-size:14px">Kolejność w meczu: R1 → R6 → R5 → R4 → R3 → R2. Nazwiska przypiszesz w zakładce Skład.</p>`;
+}
+/* przeciąganie w trybie przyjęcia */
+{const svg=$('#court');let dg=null;
+  const loc=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const l=p.matrixTransform(svg.getScreenCTM().inverse());return[Math.min(1.1,Math.max(-.04,(l.x-15)/270)),Math.min(1.15,Math.max(-.02,(l.y-40)/270))]};
+  svg.addEventListener('pointerdown',e=>{const g=e.target.closest('.tok');if(!g||CR.mode!=='przyjecie'||!LAY.P[g.dataset.s])return;
+    dg={s:g.dataset.s,g,p:null};g.style.transition='none';svg.setPointerCapture(e.pointerId);e.preventDefault()});
+  svg.addEventListener('pointermove',e=>{if(!dg)return;dg.p=loc(e);dg.g.style.transform=`translate(${cx(dg.p[0])}px,${cy(dg.p[1])}px)`});
+  const end=()=>{if(!dg)return;const {s,g,p}=dg;dg=null;g.style.transition='';if(!p)return;
+    const cur=plain(S.cfg.receive),k='R'+CR.r,row={};LAY.act.forEach(x=>row[x]=LAY.P[x].map(v=>+v.toFixed(3)));
+    row[s]=p.map(v=>+v.toFixed(3));cur[k]=row;S.cfg.receive={...cur,id:'receive'};put('cfg','receive',cur)};
+  svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+}
+
+/* ---------- mecz na żywo ---------- */
+const QS=[['#','Idealne'],['+','Dobre'],['!','Słabe'],['-','Błąd']];
+const WHY_W=['Atak','Blok','As','Błąd rywala'],WHY_L=['Błąd zagrywki','Błąd ataku','Zablokowani','Złe przyjęcie','Atak rywala','Inny błąd'];
+function setState(st){let rot=st.r0,srv=!!st.s0,us=0,them=0;for(const x of st.ra||[]){if(x.w){us++;if(!srv){rot=nextRot(rot);srv=true}}else{them++;srv=false}}return{rot,srv,us,them}}
+const curMatch=()=>S.matches.find(m=>m.id===AM&&!m.done);
+const rotOpts=sel=>GAME.map(r=>`<option value="${r}"${r===sel?' selected':''}>R${r}</option>`).join('');
+const setsLine=m=>(m.sets||[]).map(s=>{const t=setState(s);return t.us+':'+t.them}).join(', ');
+function saveMatch(M){put('matches',M.id,plain(M))}
+function rMatch(){
+  const el=$('#mbody'),m=curMatch();
+  if(!m){
+    const ms=[...S.matches].sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,10);
+    el.innerHTML=`<form class="form" id="mf"><label>Rywal<input name="opp" required list="rvl" placeholder="np. SP 123"></label><datalist id="rvl">${S.rivals.map(r=>`<option value="${esc(r.name)}">`).join('')}</datalist>
+      <label>Data<input type="date" name="date" value="${today()}"></label><label>Zaczynamy w<select name="r0">${rotOpts(1)}</select></label>
+      <label>Pierwsza zagrywka<select name="s0"><option value="0">Rywal (przyjmujemy)</option><option value="1">My</option></select></label><button>Zacznij mecz</button></form>
+      <h3 style="margin-top:20px">Ostatnie mecze</h3>${ms.length?`<ul class="list">${ms.map(x=>`<li><span><b>${esc(x.opp)}</b> <span class="mut">· ${esc(x.date)} · ${esc(setsLine(x))}</span></span><span>${x.done?`<button class="chip" data-act="stview" data-id="${esc(x.id)}">Statystyki</button>`:`<button class="chip" data-act="resume" data-id="${esc(x.id)}">Kontynuuj</button>`} <button class="x" data-act="del" data-col="matches" data-id="${esc(x.id)}">Usuń</button></span></li>`).join('')}</ul>`:'<p class="mut">Jeszcze nie ma zapisanych meczów.</p>'}`;
+    return}
+  const st=m.sets[m.sets.length-1],t=setState(st),z=zones(t.rot),sv=Object.keys(z).find(s=>z[s]===1),last=(st.ra||[]).at(-1);
+  const prev=m.sets.slice(0,-1).map(s=>{const x=setState(s);return x.us+':'+x.them}).join(', ');
+  el.innerHTML=`<div class="board"><div class="team"><span>My</span><b>${t.us}</b></div><div class="mid">Set ${m.sets.length}${prev?`<small>${esc(prev)}</small>`:''}</div><div class="team"><span>${esc(m.opp)}</span><b>${t.them}</b></div></div>
+   <div class="state"><span class="rbig">R${t.rot}</span><span><b>${t.srv?'Zagrywamy':'Przyjmujemy'}</b>${t.srv?' · zagrywa '+esc(slotName(sv)):''}</span><a href="#ustawienia" data-act="showrot" data-r="${t.rot}">Pokaż ustawienie</a></div>
+   ${!t.srv?`<div class="why"><span class="mut">Jakość przyjęcia:</span>${QS.map(([k,n])=>`<button class="chip${Q===k?' on':''}" data-act="q" data-q="${k}">${k} ${n}</button>`).join('')}</div>`:''}
+   <div class="pts"><button class="win" data-act="point" data-w="1">Punkt dla nas</button><button class="lose" data-act="point" data-w="0">Punkt dla rywala</button></div>
+   ${last?`<div class="why"><span class="mut">Ostatnia akcja (${last.w?'nasz punkt':'punkt rywala'}), dlaczego?</span>${(last.w?WHY_W:WHY_L).map(y=>`<button class="chip${last.y===y?' on':''}" data-act="why" data-y="${esc(y)}">${y}</button>`).join('')}</div>`:''}
+   <div class="seg" style="margin-top:14px"><button data-act="undo"${last?'':' disabled'}>Cofnij ostatnią akcję</button><button data-act="endm" data-confirm="Na pewno zakończyć?">Zakończ mecz</button></div>
+   <details><summary><b>Następny set</b></summary><form class="form" id="nsf"><label>Zaczynamy w<select name="r0">${rotOpts(t.rot)}</select></label><label>Pierwsza zagrywka<select name="s0"><option value="0">Rywal</option><option value="1">My</option></select></label><button>Zacznij set ${m.sets.length+1}</button></form></details>
+   <ul class="log">${(st.ra||[]).slice(-8).reverse().map(x=>`<li>R${x.r} · ${x.s?'zagrywka':'przyjęcie'}${x.q?' '+esc(x.q):''} · ${x.w?'punkt':'strata'}${x.y?' · '+esc(x.y):''}</li>`).join('')}</ul>`;
+}
+
+/* ---------- statystyki ---------- */
+function agg(ms){const R={},Qa={},W={},L={};let n=0;GAME.forEach(r=>R[r]={rn:0,rw:0,sn:0,sw:0});
+  ms.forEach(m=>(m.sets||[]).forEach(s=>(s.ra||[]).forEach(x=>{const o=R[x.r];if(!o)return;n++;
+    if(x.s){o.sn++;if(x.w)o.sw++}else{o.rn++;if(x.w)o.rw++;if(x.q){const q=Qa[x.q]??={n:0,w:0};q.n++;if(x.w)q.w++}}
+    if(x.y){const b=x.w?W:L;b[x.y]=(b[x.y]||0)+1}})));return{R,Qa,W,L,n}}
+const bar=(t,v,txt,c)=>`<div class="lbl"><span>${t}</span><span>${txt}</span></div><div class="trk"><i class="${c}" style="width:${Math.max(0,Math.min(100,v))}%"></i></div>`;
+function rStats(){
+  const ms=STSEL==='all'?S.matches:S.matches.filter(m=>m.id===STSEL),a=agg(ms),pmOf=o=>2*(o.rw+o.sw)-(o.rn+o.sn);
+  const sel=`<label style="max-width:360px">Zakres<select id="stsel"><option value="all">Wszystkie mecze</option>${S.matches.map(m=>`<option value="${esc(m.id)}"${m.id===STSEL?' selected':''}>${esc(m.opp)} · ${esc(m.date)}</option>`).join('')}</select></label>`;
+  if(!a.n){$('#sbody').innerHTML=`<h2>Statystyki według ustawień</h2>${sel}<p class="mut" style="margin-top:14px">Brak danych. Nagrajcie mecz albo sparing w zakładce <a href="#mecz">Mecz na żywo</a>, a tu zobaczycie, w którym ustawieniu tracicie najwięcej punktów.</p>`;return}
+  const rs=GAME.filter(r=>a.R[r].rn+a.R[r].sn>0),worst=rs.reduce((p,r)=>pmOf(a.R[r])<pmOf(a.R[p])?r:p,rs[0]),best=rs.reduce((p,r)=>pmOf(a.R[r])>pmOf(a.R[p])?r:p,rs[0]);
+  const T=Object.values(a.R).reduce((s,o)=>({rn:s.rn+o.rn,rw:s.rw+o.rw,sn:s.sn+o.sn,sw:s.sw+o.sw}),{rn:0,rw:0,sn:0,sw:0});
+  const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
+  const reasons=(o,c)=>{const e=Object.entries(o).sort((x,y)=>y[1]-x[1]),mx=e[0]?.[1]||1;return e.length?e.map(([k,v])=>bar(esc(k),v/mx*100,v,c)).join(''):'<p class="mut">Otagujcie akcje przyciskami „dlaczego?”.</p>'};
+  $('#sbody').innerHTML=`<h2>Najsłabsze ustawienie: R${worst} (${sg(pmOf(a.R[worst]))}), najlepsze: R${best} (${sg(pmOf(a.R[best]))})</h2>
+   <p class="mut">Bilans to punkty zdobyte minus stracone w danym ustawieniu. Najsłabsze ustawienie ćwiczcie na treningu najczęściej.</p>${sel}
+   <div class="figs"><div class="fg"><span class="mut">Side-out</span><b>${pct(T.rw,T.rn)}%</b><span class="mut">${T.rw}/${T.rn} przy przyjęciu</span></div><div class="fg"><span class="mut">Break</span><b>${pct(T.sw,T.sn)}%</b><span class="mut">${T.sw}/${T.sn} przy zagrywce</span></div><div class="fg"><span class="mut">Akcje</span><b>${a.n}</b><span class="mut">${ms.length} ${ms.length===1?'mecz':'mecze/ów'}</span></div></div>
+   <div class="g2"><div><h3>Każde ustawienie</h3><p class="mut" style="font-size:14px">Side-out: % akcji wygranych, gdy przyjmujecie. Break: % wygranych przy własnej zagrywce.</p>
+     ${GAME.map(r=>{const o=a.R[r],pm=pmOf(o);return`<div class="rrow"><b class="rl">R${r}</b><div>${bar('Side-out',pct(o.rw,o.rn),pct(o.rw,o.rn)+'% ('+o.rw+'/'+o.rn+')','so')}${bar('Break',pct(o.sw,o.sn),pct(o.sw,o.sn)+'% ('+o.sw+'/'+o.sn+')','br')}</div><b class="pm ${pm>0?'good':pm<0?'bad':''}">${sg(pm)}</b></div>`}).join('')}</div>
+   <div><h3>Przyjęcie a punkt</h3><p class="mut" style="font-size:14px">Jak często wygrywacie akcję po danej jakości przyjęcia.</p>
+     ${QS.map(([k,n])=>{const q=a.Qa[k]||{n:0,w:0};return bar(`${k} ${n}`,pct(q.w,q.n),q.n?pct(q.w,q.n)+'% ('+q.w+'/'+q.n+')':'brak','so')}).join('')}
+     <h3 style="margin-top:22px">Skąd nasze punkty</h3>${reasons(a.W,'so')}<h3 style="margin-top:22px">Skąd punkty rywala</h3>${reasons(a.L,'br')}</div></div>`;
+}
+
+/* ---------- kalendarz ---------- */
+const byDate=(a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''));
+function rCal(){
+  const t=today(),ev=[...S.events].filter(e=>e.date).sort(byDate),up=ev.filter(e=>e.date>=t),past=ev.filter(e=>e.date<t).reverse();
+  const row=e=>{const d=pd(e.date),att=e.att||{},ys=S.players.filter(p=>att[p.id]==='tak'),ns=S.players.filter(p=>att[p.id]==='nie'),no=S.players.length-ys.length-ns.length,mine=att[ME],id=esc(e.id);
+    return`<li class="ev t-${esc(e.type)}"><div class="when"><b>${d.getDate()}</b><span>${MON[d.getMonth()]} · ${WD[d.getDay()]}</span>${e.time?`<span class="tm">${esc(e.time)}</span>`:''}</div>
+    <div><span class="pill">${esc(TYPE[e.type]||'Inne')}</span><h3>${esc(e.title)}</h3>${e.place?`<p class="mut">${esc(e.place)}</p>`:''}${e.note?`<p>${esc(e.note)}</p>`:''}
+    <div class="att">${ME&&ME!=='trener'?`<button class="chip${mine==='tak'?' on':''}" data-act="att" data-id="${id}" data-v="tak">Będę</button><button class="chip${mine==='nie'?' on no':''}" data-act="att" data-id="${id}" data-v="nie">Nie będę</button>`:''}
+    <details><summary>Będzie ${ys.length} · Nie ${ns.length} · Bez odpowiedzi ${Math.max(0,no)}</summary><p>Będą: ${ys.map(p=>esc(p.name)).join(', ')||'—'}</p><p>Nie będzie: ${ns.map(p=>esc(p.name)).join(', ')||'—'}</p></details></div></div>
+    <button class="x" data-act="del" data-col="events" data-id="${id}">Usuń</button></li>`};
+  $('#cbody').innerHTML=`<form class="form" id="evf"><label>Rodzaj<select name="type"><option value="trening">Trening</option><option value="mecz">Mecz</option><option value="womy">WOMY</option><option value="inne">Inne</option></select></label>
+    <label>Nazwa<input name="title" required placeholder="np. WOMY – półfinał"></label><label>Data<input type="date" name="date" required value="${t}"></label><label>Godzina<input type="time" name="time"></label>
+    <label>Miejsce<input name="place" placeholder="hala, adres"></label><label>Uwagi<input name="note" placeholder="zbiórka 30 min wcześniej"></label><button>Dodaj</button></form>
+    ${up.length?`<ul class="list">${up.map(row).join('')}</ul>`:'<p class="mut">Brak nadchodzących wydarzeń. Dodaj pierwszy trening albo mecz powyżej.</p>'}
+    ${past.length?`<details style="margin-top:16px"><summary>Minione (${past.length})</summary><ul class="list">${past.map(row).join('')}</ul></details>`:''}`;
+}
+
+/* ---------- rywale ---------- */
+const RF=[['serve','Zagrywka'],['recv','Przyjęcie i obrona'],['att','Atak i kluczowi zawodnicy'],['plan','Nasz plan na nich']];
+function rRivals(){
+  const rv=[...S.rivals].sort((a,b)=>String(a.name).localeCompare(String(b.name),'pl'));
+  $('#rbody').innerHTML=`<form class="form" id="rvf"><label>Nowa drużyna<input name="name" required placeholder="np. SP 45 Mokotów"></label><button>Dodaj rywala</button></form>
+   ${rv.length?`<div class="cards">${rv.map(r=>`<article class="card"><header><h3>${esc(r.name)}</h3><button class="x" data-act="del" data-col="rivals" data-id="${esc(r.id)}">Usuń</button></header>
+   ${RF.map(([f,t])=>`<label>${t}<textarea data-col="rivals" data-id="${esc(r.id)}" data-f="${f}" placeholder="${f==='plan'?'np. zagrywać na nr 7, blok na lewym skrzydle':''}">${esc(r[f])}</textarea></label>`).join('')}</article>`).join('')}</div>`:'<p class="mut">Dodaj pierwszą drużynę, z którą gracie na WOMY.</p>'}`;
+}
+
+/* ---------- przygotowanie ---------- */
+const DEF=['Legitymacja szkolna','Zgody i dokumenty zgłoszeniowe','Koszulka meczowa z numerem','Spodenki i skarpety','Buty halowe','Nakolanniki','Woda i przekąska','Bluza na rozgrzewkę','Taśma i plastry'].map((t,i)=>({id:'d'+i,t}));
+const items=()=>Array.isArray(S.cfg.checklist?.items)?S.cfg.checklist.items:DEF;
+function rPrep(){
+  const it=items(),mine=S.checks[ME]?.done||{},pp=[...S.players].sort(sortP);
+  $('#pbody').innerHTML=`<div class="g2"><div><h3>Moja lista przed meczem</h3>
+    ${ME?it.map(x=>`<label class="ck"><input type="checkbox" data-chk="${esc(x.id)}"${mine[x.id]?' checked':''}><span>${esc(x.t)}</span><button type="button" class="x" data-act="rmitem" data-id="${esc(x.id)}">Usuń</button></label>`).join(''):'<p class="mut">Wybierz u góry, kim jesteś, żeby odhaczać swoją listę.</p>'}
+    <form class="form" id="ckf"><label>Dodaj rzecz do listy (dla wszystkich)<input name="t" required></label><button>Dodaj</button></form></div>
+    <div><h3>Gotowość drużyny</h3>${pp.length?pp.map(p=>{const d=S.checks[p.id]?.done||{},n=it.filter(x=>d[x.id]).length;return bar(esc(p.name),pct(n,it.length),n+'/'+it.length,n===it.length?'so':'br')}).join(''):'<p class="mut">Dodaj zawodników w zakładce Skład.</p>'}
+    <p class="mut" style="font-size:14px;margin-top:10px">Wyczyść swoją listę po turnieju, żeby przed kolejnym zacząć od zera. <button class="x" data-act="ckclear">Wyczyść moją listę</button></p></div></div>
+    <div class="g2"><label>Cel tygodnia na treningu<textarea data-col="cfg" data-id="plan" data-f="goal" placeholder="np. przyjęcie zagrywki float w R4">${esc(S.cfg.plan?.goal)}</textarea></label>
+    <label>Ćwiczenia i notatki trenera<textarea data-col="cfg" data-id="plan" data-f="notes" style="min-height:140px">${esc(S.cfg.plan?.notes)}</textarea></label></div>`;
+}
+
+/* ---------- skład ---------- */
+const POS=['Rozgrywający','Atakujący','Przyjmujący','Środkowy','Libero','Uniwersalny'];
+const sortP=(a,b)=>(parseInt(a.num)||999)-(parseInt(b.num)||999)||String(a.name).localeCompare(String(b.name),'pl');
+function rSquad(){
+  const pp=[...S.players].sort(sortP),lu=S.cfg.lineup||{},o=lu.order==='B'?'B':'A',z1={};ORD[o].forEach((s,i)=>z1[s]=i+1);
+  const popt=v=>'<option value="">— rola —</option>'+pp.map(p=>`<option value="${esc(p.id)}"${p.id===v?' selected':''}>${esc((p.num?'#'+p.num+' ':'')+p.name)}</option>`).join('');
+  $('#kbody').innerHTML=`<label style="max-width:420px;margin-top:12px">Nazwa drużyny<input data-col="cfg" data-id="team" data-f="name" value="${esc(S.cfg.team?.name)}" placeholder="np. SP 12 Warszawa"></label>
+   <div class="g2"><div><h3>Zawodnicy (${pp.length})</h3><ul class="list">${pp.map(p=>`<li style="flex-wrap:nowrap"><input style="width:64px;flex:none" data-col="players" data-id="${esc(p.id)}" data-f="num" value="${esc(p.num)}" aria-label="Numer"><input data-col="players" data-id="${esc(p.id)}" data-f="name" value="${esc(p.name)}" aria-label="Imię i nazwisko">
+     <select style="width:auto" data-col="players" data-id="${esc(p.id)}" data-f="pos" aria-label="Pozycja">${POS.map(x=>`<option${x===p.pos?' selected':''}>${x}</option>`).join('')}</select><button class="x" data-act="del" data-col="players" data-id="${esc(p.id)}">Usuń</button></li>`).join('')||'<li class="mut">Jeszcze nikogo. Dodajcie skład poniżej.</li>'}</ul>
+     <form class="form" id="pf"><label>Nr<input name="num" inputmode="numeric"></label><label>Imię i nazwisko<input name="name" required></label><label>Pozycja<select name="pos">${POS.map(x=>`<option>${x}</option>`).join('')}</select></label><button>Dodaj zawodnika</button></form></div>
+   <div><h3>Ustawienie wyjściowe (R1)</h3><p class="mut" style="font-size:14px">System 5-1 z libero. Przypisz osoby do ról, a boisko w zakładce Ustawienia pokaże ich nazwiska we wszystkich obrotach.</p>
+     <label>Kto stoi za rozgrywającym (strefa 2 w R1)<select data-lineup="order"><option value="A"${o==='A'?' selected':''}>Przyjmujący (najczęstsze)</option><option value="B"${o==='B'?' selected':''}>Środkowy</option></select></label>
+     ${SL.map(s=>`<label style="margin-top:8px">${RN[s]}${s!=='L'?` · strefa ${z1[s]} w R1`:''}<select data-lineup="${s}">${popt(lu[s])}</select></label>`).join('')}</div></div>
+   <div class="backup"><h3>Kopia zapasowa i przenoszenie danych</h3>
+     <p class="mut">Pobierz plik z całą drużyną (skład, kalendarz, mecze, rywale) i wyślij go innym, np. na grupie. Po wczytaniu pliku ich strona będzie miała te same dane. Wpisy o tych samych nazwach zostaną nadpisane.</p>
+     <div class="seg"><button data-act="export">Pobierz kopię (.json)</button><button data-act="copyjson">Kopiuj dane</button><label class="filebtn">Wczytaj kopię<input type="file" accept=".json,application/json" id="impfile"></label></div></div>`;
+}
+
+/* ---------- nagłówek, nawigacja, render ---------- */
+function rHeader(){
+  $('#teamName').textContent=S.cfg.team?.name||'Nasza drużyna';
+  const up=S.events.filter(e=>e.date&&e.date>=today()).sort(byDate),nx=up.find(e=>e.type==='womy'||e.type==='mecz')||up[0];
+  if(nx){const d=dd(nx.date);$('#next').innerHTML=`<span class="big">${d===0?'Dziś':d===1?'Jutro':'Za '+d+' dni'}</span><span>${esc(TYPE[nx.type]||'')}: ${esc(nx.title)}</span>`}
+  else $('#next').innerHTML='<span class="big">—</span><span>Dodaj mecze w kalendarzu</span>';
+  const ms=$('#me');if(document.activeElement!==ms){ms.innerHTML='<option value="">— wybierz —</option>'+[...S.players].sort(sortP).map(p=>`<option value="${esc(p.id)}">${esc((p.num?'#'+p.num+' ':'')+p.name)}</option>`).join('')+'<option value="trener">Trener</option>';ms.value=ME;if(ms.value!==ME)ms.value=''}
+}
+const VIEWS={ustawienia:rCourt,mecz:rMatch,statystyki:rStats,kalendarz:rCal,rywale:rRivals,przygotowanie:rPrep,sklad:rSquad};
+let view='ustawienia',pend=false;
+const render=()=>VIEWS[view]();
+function go(){const h=location.hash.slice(1);view=VIEWS[h]?h:'ustawienia';
+  document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+view);
+  document.querySelectorAll('#tabs a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+view?'page':'false'));render()}
+const typing=()=>{const a=document.activeElement;return a&&a.matches('input,textarea,select')&&$('#v-'+view).contains(a)};
+function changed(){rHeader();if(typing()){pend=true;return}render()}
+document.addEventListener('focusout',()=>{if(pend)setTimeout(()=>{if(typing())return;pend=false;render()},0)});
+addEventListener('hashchange',go);
+
+function snapshot(){const data={};COLS.forEach(c=>{data[c]={};const v=S[c];(Array.isArray(v)?v:Object.values(v)).forEach(d=>{if(d&&d.id)data[c][d.id]=plain(d)})});
+  return{app:'druzyna-siatkowka',version:1,exported:new Date().toISOString(),data}}
+const ID=/^[A-Za-z0-9_-]{1,40}$/;
+async function importData(o){if(!o||o.app!=='druzyna-siatkowka'||!o.data||typeof o.data!=='object')return toast('To nie jest plik kopii tej strony.');
+  let n=0;for(const c of COLS){const g=o.data[c];if(!g||typeof g!=='object')continue;
+    for(const [id,d] of Object.entries(g)){if(ID.test(id)&&d&&typeof d==='object'&&!Array.isArray(d)){await put(c,id,plain(d));n++}}}
+  toast('Wczytano '+n+' wpisów.')}
+const main=$('#main');
+const ACT={
+  rot:b=>{CR.r=+b.dataset.r;rCourt()},
+  mode:b=>{CR.mode=b.dataset.m;rCourt()},
+  rotnext:()=>{CR.r=nextRot(CR.r);rCourt()},
+  play:()=>{CR.mode='przyjecie';rCourt();setTimeout(()=>{CR.mode='gra';rCourt()},1100)},
+  rreset:()=>{const c=plain(S.cfg.receive);delete c['R'+CR.r];put('cfg','receive',c)},
+  showrot:b=>{CR.r=+b.dataset.r;CR.mode='przyjecie'},
+  q:b=>{Q=Q===b.dataset.q?'':b.dataset.q;rMatch()},
+  point:b=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;const st=M.sets[M.sets.length-1];st.ra=st.ra||[];const t=setState(st);
+    st.ra.push({r:t.rot,s:t.srv?1:0,q:t.srv?'':Q,w:b.dataset.w==='1'?1:0,y:''});Q='';saveMatch(M)},
+  why:b=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;const l=M.sets.at(-1).ra.at(-1);if(!l)return;l.y=l.y===b.dataset.y?'':b.dataset.y;saveMatch(M)},
+  undo:()=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.sets.at(-1).ra.pop();saveMatch(M)},
+  endm:()=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.done=true;saveMatch(M);AM=null;LS.set('am',null);STSEL=m.id;location.hash='statystyki'},
+  resume:b=>{AM=b.dataset.id;LS.set('am',AM);rMatch()},
+  stview:b=>{STSEL=b.dataset.id;location.hash='statystyki'},
+  att:b=>{if(!ME)return toast('Najpierw wybierz u góry, kim jesteś.');upd('events',b.dataset.id,{att:{[ME]:b.dataset.v}})},
+  rmitem:b=>{put('cfg','checklist',{items:items().filter(x=>x.id!==b.dataset.id)})},
+  ckclear:()=>{if(ME)put('checks',ME,{done:{}})},
+  export:()=>{try{const blob=new Blob([JSON.stringify(snapshot(),null,1)],{type:'application/json'}),a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download='druzyna-'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){toast('Pobieranie zablokowane. Użyj przycisku Kopiuj dane.')}},
+  copyjson:async()=>{try{await navigator.clipboard.writeText(JSON.stringify(snapshot()));toast('Skopiowano dane do schowka.')}catch(e){toast('Nie udało się skopiować.')}},
+  del:b=>{if(b.dataset.col==='players'&&ME===b.dataset.id){ME='';LS.set('me','')}del(b.dataset.col,b.dataset.id)}
+};
+main.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
+  if((b.dataset.act==='del'||b.dataset.confirm)&&!b.dataset.armed){e.preventDefault();b.dataset.armed=1;const o=b.textContent;b.textContent=b.dataset.confirm||'Na pewno?';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=o}},3000);return}
+  ACT[b.dataset.act]?.(b,e)});
+const FORMS={
+  mf:f=>{const id=uid(),M={opp:f.get('opp').trim(),date:f.get('date')||today(),at:Date.now(),done:false,sets:[{r0:+f.get('r0'),s0:+f.get('s0'),ra:[]}]};AM=id;LS.set('am',id);put('matches',id,M)},
+  nsf:f=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.sets.push({r0:+f.get('r0'),s0:+f.get('s0'),ra:[]});Q='';saveMatch(M)},
+  evf:f=>{put('events',uid(),{type:f.get('type'),title:f.get('title').trim(),date:f.get('date'),time:f.get('time')||'',place:f.get('place').trim(),note:f.get('note').trim(),att:{}})},
+  rvf:f=>{put('rivals',uid(),{name:f.get('name').trim(),serve:'',recv:'',att:'',plan:''})},
+  ckf:f=>{put('cfg','checklist',{items:[...items(),{id:uid(),t:f.get('t').trim()}]})},
+  pf:f=>{put('players',uid(),{num:f.get('num').trim(),name:f.get('name').trim(),pos:f.get('pos')})}
+};
+main.addEventListener('submit',e=>{e.preventDefault();const fn=FORMS[e.target.id];if(fn){fn(new FormData(e.target));document.activeElement?.blur?.()}});
+main.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='stsel'){STSEL=t.value;rStats();return}
+  if(t.id==='impfile'){const f=t.files&&t.files[0];if(!f)return;if(f.size>5e6)return toast('Plik jest za duży.');f.text().then(x=>{let o;try{o=JSON.parse(x)}catch(e){return toast('Nie da się odczytać pliku.')}importData(o)});t.value='';return}
+  if(t.dataset.chk){if(!ME)return;const d={...(S.checks[ME]?.done||{}),[t.dataset.chk]:t.checked};put('checks',ME,{done:d});return}
+  if(t.dataset.lineup){const c=plain(S.cfg.lineup);c[t.dataset.lineup]=t.value;put('cfg','lineup',c);return}
+  if(t.dataset.f&&t.dataset.col){const c=plain(getDoc(t.dataset.col,t.dataset.id));c[t.dataset.f]=t.value;put(t.dataset.col,t.dataset.id,c)}});
+$('#me').addEventListener('change',e=>{ME=e.target.value;LS.set('me',ME);render()});
+rHeader();go();
+}
