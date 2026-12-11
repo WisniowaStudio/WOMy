@@ -192,7 +192,7 @@ const psLabel=x=>{const g=PS[x.k];return g?g[0]+' '+((g[1].find(v=>v[0]===x.v)||
 const pShort=id=>{const p=pl(id);if(!p)return'Usunięty zawodnik';const w=String(p.name||'').trim().split(/\s+/),n=w.length>1?w[0]+' '+w[w.length-1][0]+'.':w[0]||'';return(String(p.num??'').trim()?'#'+String(p.num).trim()+' ':'')+n};
 const pName=id=>{const p=pl(id);return p?(String(p.num??'').trim()?'#'+String(p.num).trim()+' ':'')+p.name:'Usunięty zawodnik'};
 const nextN=st=>1+Math.max(0,...(st.ra||[]).map(x=>x.n||0),...(st.ps||[]).map(x=>x.n||0));
-let SELP='',PEND=null,QREC='',MOREPS=false,NEWM=false,NEWE=false,NEWR=false;
+let SELP='',PEND=null,QREC='',MOREPS=false,NEWM=false,NEWE=false,NEWR=false,EDITP=false;
 function quick(t,sv){
   const G=layout(t.rot,t.srv?'zagrywka':'gra'),fr=G.fr,pid=s=>slotP(s)?.id||'',nm=s=>slotP(s)?pShort(slotP(s).id):RN[s];
   let first;
@@ -332,9 +332,11 @@ function rSquad(){
   const pp=[...S.players].sort(sortP),lu=S.cfg.lineup||{};
   const popt=v=>'<option value="">— rola —</option>'+pp.map(p=>`<option value="${esc(p.id)}"${p.id===v?' selected':''}>${esc((p.num?'#'+p.num+' ':'')+p.name)}</option>`).join('');
   $('#kbody').innerHTML=`<label style="max-width:420px;margin-top:12px">Nazwa drużyny<input data-col="cfg" data-id="team" data-f="name" value="${esc(S.cfg.team?.name)}" placeholder="np. SP 12 Warszawa"></label>
-   <div class="g2"><div><h3>Zawodnicy (${pp.length})</h3><ul class="list">${pp.map(p=>`<li class="prow"><input class="pnum" data-col="players" data-id="${esc(p.id)}" data-f="num" value="${esc(p.num)}" aria-label="Numer"><input data-col="players" data-id="${esc(p.id)}" data-f="name" class="pnm" value="${esc(p.name)}" aria-label="Imię i nazwisko">
-     <select class="ppos" data-col="players" data-id="${esc(p.id)}" data-f="pos" aria-label="Pozycja">${POS.map(x=>`<option${x===p.pos?' selected':''}>${x}</option>`).join('')}</select><button class="x pdel" data-act="del" data-col="players" data-id="${esc(p.id)}">Usuń</button></li>`).join('')||'<li class="mut">Jeszcze nikogo. Dodajcie skład poniżej.</li>'}</ul>
-     <form class="form" id="pf"><label>Nr<input name="num" inputmode="numeric"></label><label>Imię i nazwisko<input name="name" required></label><label>Pozycja<select name="pos">${POS.map(x=>`<option>${x}</option>`).join('')}</select></label><button>Dodaj zawodnika</button></form></div>
+   <div class="g2"><div><div class="vhead"><h3>Zawodnicy (${pp.length})</h3><button class="pencil" data-act="editp" aria-pressed="${EDITP}" aria-label="${EDITP?'Zakończ edycję zawodników':'Edytuj zawodników'}" title="${EDITP?'Gotowe':'Edytuj zawodników'}">${EDITP?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Gotowe':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>'}</button></div>
+     ${EDITP?`<p class="mut editnote">Tryb edycji: zmiany zapisują się po wyjściu z pola. Kliknij „Gotowe”, gdy skończysz.</p>`:''}
+     <ul class="list">${EDITP?pp.map(p=>`<li class="prow"><input class="pnum" data-col="players" data-id="${esc(p.id)}" data-f="num" value="${esc(p.num)}" aria-label="Numer"><input data-col="players" data-id="${esc(p.id)}" data-f="name" class="pnm" value="${esc(p.name)}" aria-label="Imię i nazwisko">
+     <select class="ppos" data-col="players" data-id="${esc(p.id)}" data-f="pos" aria-label="Pozycja">${POS.map(x=>`<option${x===p.pos?' selected':''}>${x}</option>`).join('')}</select><button class="x pdel" data-act="del" data-col="players" data-id="${esc(p.id)}">Usuń</button></li>`).join('')||'<li class="mut">Jeszcze nikogo. Dodaj pierwszą osobę poniżej.</li>':pp.map(p=>`<li class="pread"><span class="pnr">${esc(String(p.num??'').trim()||'–')}</span><span class="pnm2"><b>${esc(p.name)}</b><span class="mut">${esc(p.pos||'')}</span></span></li>`).join('')||'<li class="mut">Jeszcze nikogo. Kliknij ołówek obok nagłówka, żeby dodać zawodników.</li>'}</ul>
+     ${EDITP?`<form class="form" id="pf"><label>Nr<input name="num" inputmode="numeric"></label><label>Imię i nazwisko<input name="name" required></label><label>Pozycja<select name="pos">${POS.map(x=>`<option>${x}</option>`).join('')}</select></label><button>Dodaj zawodnika</button></form>`:''}</div>
    <div><h3>Ustawienie wyjściowe (R1)</h3><p class="mut" style="font-size:14px">System 5-1 z libero, za rozgrywającym zawsze stoi przyjmujący. Przypisz osoby do ról, a boisko w zakładce Ustawienia pokaże ich numery we wszystkich obrotach.</p>
      ${SL.map(s=>`<label style="margin-top:8px">${RN[s]}<select data-lineup="${s}">${popt(lu[s])}</select></label>`).join('')}</div></div>
    <div class="backup"><h3>Kopia zapasowa i przenoszenie danych</h3>
@@ -395,6 +397,7 @@ const ACT={
   qp:b=>{if(!PEND)return;const P=PEND;record({p:b.dataset.p,k:b.dataset.p?P.k:'',v:P.v,w:P.w,y:P.w===null?'':P.y})},
   qcancel:()=>{PEND=null;rMatch()},
   newm:()=>{NEWM=!NEWM;rMatch()},
+  editp:()=>{const a=document.activeElement;if(a&&a.blur)a.blur();EDITP=!EDITP;setTimeout(rSquad,0)},
   newe:()=>{NEWE=!NEWE;rCal();if(NEWE)$('#evf input[name=title]')?.focus()},
   newr:()=>{NEWR=!NEWR;rRivals();if(NEWR)$('#rvf input[name=name]')?.focus()},
   selp:b=>{SELP=SELP===b.dataset.p?'':b.dataset.p;rMatch()},
