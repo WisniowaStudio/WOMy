@@ -110,7 +110,7 @@ function repair(P,z,act,fixed){const at=n=>act.find(s=>z[s]===n),G=.08,D=.15;
     act.forEach(s=>{P[s][0]=Math.min(.94,Math.max(.06,P[s][0]));P[s][1]=Math.min(.95,Math.max(.05,P[s][1]))});
     if(ok)break}}
 const locked=()=>S.cfg.courtlock?.locked!==false;
-const CR={r:1,mode:'strefy'};
+const CR={r:1,mode:'strefy'};let PLAYT=0;
 const cx=x=>15+x*270,cy=y=>40+y*270;
 $('#zn').innerHTML=[1,2,3,4,5,6].map(z=>`<text x="${cx(ZX[z])}" y="${cy(ZY[z])+10}">${z}</text>`).join('');
 $('#toks').innerHTML=SL.map(s=>`<g class="tok r-${RC[s]}" id="tok-${s}" data-s="${s}" style="transform:translate(150px,175px);opacity:0"><circle r="19"/><text class="t1" dy="6"></text></g>`).join('');
@@ -371,7 +371,8 @@ const ACT={
   rot:b=>{CR.r=+b.dataset.r;rCourt()},
   mode:b=>{CR.mode=b.dataset.m;rCourt()},
   rotnext:()=>{CR.r=nextRot(CR.r);rCourt()},
-  play:()=>{CR.mode='przyjecie';rCourt();setTimeout(()=>{CR.mode='gra';rCourt()},1100)},
+  play:()=>{const c=$('#court');clearTimeout(PLAYT);c.classList.remove('slow');CR.mode='przyjecie';rCourt();
+    PLAYT=setTimeout(()=>{c.classList.add('slow');CR.mode='gra';rCourt();PLAYT=setTimeout(()=>c.classList.remove('slow'),2300)},1500)},
   lock:()=>{const v=!locked();S.cfg.courtlock={locked:v,id:'courtlock'};drawCourt();rCourt();put('cfg','courtlock',{locked:v})},
   rreset:()=>{const c=plain(S.cfg.receive);delete c['R'+CR.r];put('cfg','receive',c)},
   showrot:b=>{CR.r=+b.dataset.r;CR.mode='przyjecie'},
