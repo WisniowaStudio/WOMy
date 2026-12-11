@@ -23,7 +23,7 @@ function persist(){try{const o={};COLS.forEach(c=>o[c]=Object.fromEntries(local[
 addEventListener('storage',e=>{if(e.key===KEY&&!DB){loadLocal();COLS.forEach(c=>lsubs[c]?.())}});
 let toastT;
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),3500)}
-const STAT={load:'Łączenie z danymi drużyny…',ok:'Dane drużyny zsynchronizowane: każdy widzi to samo.',slow:'Nie udało się jeszcze połączyć: dane mogą być nieaktualne.',err:'Brak połączenia z danymi drużyny.',local:'Dane zapisują się na tym urządzeniu. Żeby przenieść je na inny telefon, użyj kopii zapasowej w zakładce Skład.'};
+const STAT={load:'Łączenie z danymi drużyny…',ok:'Dane drużyny zsynchronizowane: każdy widzi to samo.',slow:'Nie udało się jeszcze połączyć: dane mogą być nieaktualne.',err:'Brak połączenia z danymi drużyny.',local:window.claude?'Tryb lokalny: zaloguj się w Claude, żeby zmiany trafiały do całej drużyny.':'Dane zapisują się na tym urządzeniu. Przeniesiesz je kopią zapasową w zakładce Skład.'};
 const setStatus=k=>{$('#stat').textContent=STAT[k]};
 function fail(e){const c=e&&e.code;toast(c==='invalid_argument'?'Nie masz uprawnień do zapisu. Poproś właściciela strony o dostęp z edycją.':c==='quota_exceeded'?'Baza danych jest pełna. Usuńcie stare mecze lub wydarzenia.':'Nie udało się zapisać. Spróbuj ponownie.')}
 function sub(col){
@@ -189,11 +189,12 @@ function saveMatch(M){put('matches',M.id,plain(M))}
 const PS={rec:['Przyjęcie',[['neg','Błąd'],['poz','Pozytywne'],['perf','Idealne']]],att:['Atak',[['+','+1'],['0','0'],['-','−1']]],blk:['Blok',[['pkt','Punktowy']]],srv:['Zagrywka',[['err','Błąd'],['poz','Pozytywna'],['as','As']]]};
 const AUTO={'rec:neg':[0,'Złe przyjęcie'],'blk:pkt':[1,'Blok'],'att:+':[1,'Atak'],'att:-':[0,'Błąd ataku'],'srv:as':[1,'As'],'srv:err':[0,'Błąd zagrywki']},RECQ={neg:'-',poz:'+',perf:'#'};
 const psLabel=x=>{const g=PS[x.k];return g?g[0]+' '+((g[1].find(v=>v[0]===x.v)||[])[1]||''):''};
+const pShort=id=>{const p=pl(id);if(!p)return'Usunięty zawodnik';const w=String(p.name||'').trim().split(/\s+/),n=w.length>1?w[0]+' '+w[w.length-1][0]+'.':w[0]||'';return(String(p.num??'').trim()?'#'+String(p.num).trim()+' ':'')+n};
 const pName=id=>{const p=pl(id);return p?(String(p.num??'').trim()?'#'+String(p.num).trim()+' ':'')+p.name:'Usunięty zawodnik'};
 const nextN=st=>1+Math.max(0,...(st.ra||[]).map(x=>x.n||0),...(st.ps||[]).map(x=>x.n||0));
-let SELP='',PEND=null,QREC='',MOREPS=false,NEWM=false;
+let SELP='',PEND=null,QREC='',MOREPS=false,NEWM=false,NEWE=false,NEWR=false;
 function quick(t,sv){
-  const G=layout(t.rot,t.srv?'zagrywka':'gra'),fr=G.fr,pid=s=>slotP(s)?.id||'',nm=s=>slotP(s)?pName(slotP(s).id):RN[s];
+  const G=layout(t.rot,t.srv?'zagrywka':'gra'),fr=G.fr,pid=s=>slotP(s)?.id||'',nm=s=>slotP(s)?pShort(slotP(s).id):RN[s];
   let first;
   if(t.srv)first=`<div class="qrow"><span class="ql">${esc(nm(sv))}<small>zagrywa</small></span>${PS.srv[1].map(([v,n])=>`<button class="qb ${v==='err'?'neg':v==='as'?'pos':''}" data-act="qa" data-k="srv" data-v="${v}" data-p="${esc(pid(sv))}" data-s="${sv}">${n}</button>`).join('')}</div>`;
   else{const R=layout(t.rot,'przyjecie'),rc=R.act.filter(s=>RC[s]==='p'||RC[s]==='l').sort((a,b)=>R.P[a][0]-R.P[b][0]);
@@ -229,10 +230,10 @@ function rMatch(){
     return}
   const st=m.sets[m.sets.length-1],t=setState(st),z=zones(t.rot),sv=Object.keys(z).find(s=>z[s]===1),last=(st.ra||[]).at(-1);
   const prev=m.sets.slice(0,-1).map(s=>{const x=setState(s);return x.us+':'+x.them}).join(', ');
-  el.innerHTML=`<div class="board"><div class="team"><span>My</span><b>${t.us}</b></div><div class="mid">Set ${m.sets.length}${prev?`<small>${esc(prev)}</small>`:''}</div><div class="team"><span>${esc(m.opp)}</span><b>${t.them}</b></div></div>
-   <div class="state"><span class="rbig">R${t.rot}</span><span><b>${t.srv?'Zagrywamy':'Przyjmujemy'}</b>${t.srv?' · zagrywa '+esc(slotName(sv)):''}</span><a href="#ustawienia" data-act="showrot" data-r="${t.rot}">Pokaż ustawienie</a></div>
+  el.innerHTML=`<div class="board"><span class="bn">My</span><span class="bset">Set ${m.sets.length}</span><span class="bn">${esc(m.opp)}</span><b class="bs">${t.us}</b><span class="bprev">${prev?esc(prev):''}</span><b class="bs">${t.them}</b></div>
+   <div class="state"><span class="rbig">R${t.rot}</span><span><b>${t.srv?'Zagrywamy':'Przyjmujemy'}</b>${t.srv?' · zagrywa '+esc(slotName(sv)):''}</span><a class="chip lnk" href="#ustawienia" data-act="showrot" data-r="${t.rot}">Pokaż ustawienie</a></div>
    ${quick(t,sv)}
-   <div class="pts small"><button class="win" data-act="point" data-w="1">Punkt dla nas (bez szczegółów)</button><button class="lose" data-act="point" data-w="0">Punkt dla rywala (bez szczegółów)</button></div>
+   <div class="pts small"><button class="win" data-act="point" data-w="1">Punkt dla nas<small>bez szczegółów</small></button><button class="lose" data-act="point" data-w="0">Punkt dla rywala<small>bez szczegółów</small></button></div>
    ${last?`<div class="why"><span class="mut">Ostatnia akcja (${last.w?'nasz punkt':'punkt rywala'}), dlaczego?</span>${(last.w?WHY_W:WHY_L).map(y=>`<button class="chip${last.y===y?' on':''}" data-act="why" data-y="${esc(y)}">${y}</button>`).join('')}</div>`:''}
    <div class="seg" style="margin-top:14px"><button data-act="undo"${last||(st.ps||[]).length?'':' disabled'}>Cofnij ostatnią akcję</button><button data-act="endm" data-confirm="Na pewno zakończyć?">Zakończ mecz</button></div>
    <details><summary><b>Następny set</b></summary><form class="form" id="nsf"><label>Zaczynamy w<select name="r0">${rotOpts(t.rot)}</select></label><label>Pierwsza zagrywka<select name="s0"><option value="0">Rywal</option><option value="1">My</option></select></label><button>Zacznij set ${m.sets.length+1}</button></form></details>
@@ -243,11 +244,11 @@ function pstPanel(t,sv){
   const L=layout(t.rot,t.srv?'zagrywka':'gra'),court=L.act.map(s=>slotP(s)).filter(Boolean),ids=new Set(court.map(p=>p.id)),rest=[...S.players].filter(p=>!ids.has(p.id)).sort(sortP);
   if(!S.players.length)return'<div class="pst"><h3>Statystyki zawodników</h3><p class="mut">Dodaj zawodników w zakładce Skład, żeby zapisywać ich akcje.</p></div>';
   if(SELP&&!pl(SELP))SELP='';
-  const chip=(p,c)=>`<button class="chip${c?' court':''}${SELP===p.id?' on':''}" data-act="selp" data-p="${esc(p.id)}">${esc(pName(p.id))}</button>`;
+  const chip=(p,c)=>`<button class="chip${c?' court':''}${SELP===p.id?' on':''}" data-act="selp" data-p="${esc(p.id)}">${esc(pShort(p.id))}</button>`;
   const row=(k,pid)=>`<div class="why"><span class="mut">${PS[k][0]}</span>${PS[k][1].map(([v,n])=>`<button class="chip" data-act="ps" data-p="${esc(pid)}" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div>`;
   const srvP=slotP(sv);
   return`<div class="pst"><h3>Statystyki zawodników</h3>
-    ${t.srv&&srvP?`<div class="why"><span class="mut">Zagrywa ${esc(pName(srvP.id))}</span>${PS.srv[1].map(([v,n])=>`<button class="chip" data-act="ps" data-p="${esc(srvP.id)}" data-k="srv" data-v="${v}">${n}</button>`).join('')}</div>`:''}
+    ${t.srv&&srvP?`<div class="why"><span class="mut">Zagrywa ${esc(pShort(srvP.id))}</span>${PS.srv[1].map(([v,n])=>`<button class="chip" data-act="ps" data-p="${esc(srvP.id)}" data-k="srv" data-v="${v}">${n}</button>`).join('')}</div>`:''}
     <div class="seg pgrid" style="margin:8px 0 4px">${court.map(p=>chip(p,1)).join('')}${rest.length?rest.map(p=>chip(p,0)).join(''):''}</div>
     ${court.length<6?'<p class="mut" style="font-size:14px">Przypisz zawodników do ról w zakładce Skład, żeby strona wiedziała, kto jest na boisku (obwódka) i kto zagrywa.</p>':''}
     ${SELP?(SELP===S.cfg.lineup?.L||pl(SELP)?.pos==='Libero'?['rec']:['rec','att','blk','srv']).map(k=>row(k,SELP)).join(''):'<p class="mut" style="font-size:14px">Wybierz zawodnika, potem jego akcję. As, błąd zagrywki, atak +1 i −1 oraz blok punktowy same dopisują punkt.</p>'}</div>`;
@@ -264,11 +265,18 @@ function pTable(ms){const P=pagg(ms),ids=Object.keys(P);if(!ids.length)return'';
   const g=(o,k)=>o[k]||0,c=v=>v?`<b>${v}</b>`:'<span class="mut">0</span>';
   ids.sort((a,b)=>{const pa=pl(a),pb=pl(b);return pa&&pb?sortP(pa,pb):pa?-1:1});
   return`<h3 style="margin-top:8px">Statystyki zawodników</h3><p class="mut" style="font-size:14px">Skuteczność ataku = atak +1 / wszystkie ataki. Przyjęcie dobre = (pozytywne + idealne) / wszystkie przyjęcia.</p>
-  <div class="scroll"><table class="ptab"><thead><tr><th></th><th class="grp sep">Blok</th><th class="grp sep" colspan="4">Atak</th><th class="grp sep" colspan="3">Zagrywka</th><th class="grp sep" colspan="4">Przyjęcie</th></tr>
+  <div class="scroll ptabw"><table class="ptab"><thead><tr><th></th><th class="grp sep">Blok</th><th class="grp sep" colspan="4">Atak</th><th class="grp sep" colspan="3">Zagrywka</th><th class="grp sep" colspan="4">Przyjęcie</th></tr>
   <tr><th>Zawodnik</th><th class="sep">pkt</th><th class="sep">+1</th><th>0</th><th>−1</th><th>skut.</th><th class="sep">błąd</th><th>poz.</th><th>as</th><th class="sep">błąd</th><th>poz.</th><th>ideal.</th><th>dobre</th></tr></thead><tbody>
   ${ids.map(id=>{const o=P[id],at=g(o,'att:+')+g(o,'att:0')+g(o,'att:-'),rc=g(o,'rec:neg')+g(o,'rec:poz')+g(o,'rec:perf');
     return`<tr><td>${esc(pName(id))}</td><td class="sep">${c(g(o,'blk:pkt'))}</td><td class="sep">${c(g(o,'att:+'))}</td><td>${c(g(o,'att:0'))}</td><td>${c(g(o,'att:-'))}</td><td>${at?pct(g(o,'att:+'),at)+'%':'–'}</td>
-    <td class="sep">${c(g(o,'srv:err'))}</td><td>${c(g(o,'srv:poz'))}</td><td>${c(g(o,'srv:as'))}</td><td class="sep">${c(g(o,'rec:neg'))}</td><td>${c(g(o,'rec:poz'))}</td><td>${c(g(o,'rec:perf'))}</td><td>${rc?pct(g(o,'rec:poz')+g(o,'rec:perf'),rc)+'%':'–'}</td></tr>`}).join('')}</tbody></table></div>`}
+    <td class="sep">${c(g(o,'srv:err'))}</td><td>${c(g(o,'srv:poz'))}</td><td>${c(g(o,'srv:as'))}</td><td class="sep">${c(g(o,'rec:neg'))}</td><td>${c(g(o,'rec:poz'))}</td><td>${c(g(o,'rec:perf'))}</td><td>${rc?pct(g(o,'rec:poz')+g(o,'rec:perf'),rc)+'%':'–'}</td></tr>`}).join('')}</tbody></table></div>
+  <div class="pcards">${ids.map(id=>{const o=P[id],at=g(o,'att:+')+g(o,'att:0')+g(o,'att:-'),rc=g(o,'rec:neg')+g(o,'rec:poz')+g(o,'rec:perf'),sv=g(o,'srv:err')+g(o,'srv:poz')+g(o,'srv:as');
+    const grp=(t,items,extra)=>`<div class="pg"><span class="pgt">${t}${extra?`<em>${extra}</em>`:''}</span><span class="pgv">${items.map(([l,v])=>`<span><i>${l}</i>${c(v)}</span>`).join('')}</span></div>`;
+    return`<article class="pcard"><h4>${esc(pName(id))}</h4>
+      ${grp('Atak',[['+1',g(o,'att:+')],['0',g(o,'att:0')],['−1',g(o,'att:-')]],at?'skut. '+pct(g(o,'att:+'),at)+'%':'')}
+      ${grp('Przyjęcie',[['błąd',g(o,'rec:neg')],['poz.',g(o,'rec:poz')],['ideal.',g(o,'rec:perf')]],rc?'dobre '+pct(g(o,'rec:poz')+g(o,'rec:perf'),rc)+'%':'')}
+      ${grp('Zagrywka',[['błąd',g(o,'srv:err')],['poz.',g(o,'srv:poz')],['as',g(o,'srv:as')]],'')}
+      ${grp('Blok',[['pkt',g(o,'blk:pkt')]],'')}</article>`}).join('')}</div>`}
 function rStats(){
   const ms=STSEL==='all'?S.matches:S.matches.filter(m=>m.id===STSEL),a=agg(ms),pmOf=o=>2*(o.rw+o.sw)-(o.rn+o.sn),ptab=pTable(ms);
   const sel=`<label style="max-width:360px">Zakres<select id="stsel"><option value="all">Wszystkie mecze</option>${S.matches.map(m=>`<option value="${esc(m.id)}"${m.id===STSEL?' selected':''}>${esc(m.opp)} · ${esc(m.date)}</option>`).join('')}</select></label>`;
@@ -298,10 +306,11 @@ function rCal(){
     <div class="att">${ME&&ME!=='trener'?`<button class="chip${mine==='tak'?' on':''}" data-act="att" data-id="${id}" data-v="tak">Będę</button><button class="chip${mine==='nie'?' on no':''}" data-act="att" data-id="${id}" data-v="nie">Nie będę</button>`:''}
     <details><summary>Będzie ${ys.length} · Nie ${ns.length} · Bez odpowiedzi ${Math.max(0,no)}</summary><p>Będą: ${ys.map(p=>esc(p.name)).join(', ')||'—'}</p><p>Nie będzie: ${ns.map(p=>esc(p.name)).join(', ')||'—'}</p></details></div></div>
     <button class="x" data-act="del" data-col="events" data-id="${id}">Usuń</button></li>`};
-  $('#cbody').innerHTML=`<form class="form" id="evf"><label>Rodzaj<select name="type"><option value="trening">Trening</option><option value="mecz">Mecz</option><option value="womy">WOMY</option><option value="inne">Inne</option></select></label>
+  $('#plusc').setAttribute('aria-expanded',NEWE);
+  $('#cbody').innerHTML=`${NEWE?`<form class="form" id="evf"><label>Rodzaj<select name="type"><option value="trening">Trening</option><option value="mecz">Mecz</option><option value="womy">WOMY</option><option value="inne">Inne</option></select></label>
     <label>Nazwa<input name="title" required placeholder="np. WOMY – półfinał"></label><label>Data<input type="date" name="date" required value="${t}"></label><label>Godzina<input type="time" name="time"></label>
-    <label>Miejsce<input name="place" placeholder="hala, adres"></label><label>Uwagi<input name="note" placeholder="zbiórka 30 min wcześniej"></label><button>Dodaj</button></form>
-    ${up.length?`<ul class="list">${up.map(row).join('')}</ul>`:'<p class="mut">Brak nadchodzących wydarzeń. Dodaj pierwszy trening albo mecz powyżej.</p>'}
+    <label>Miejsce<input name="place" placeholder="hala, adres"></label><label>Uwagi<input name="note" placeholder="zbiórka 30 min wcześniej"></label><button>Dodaj</button><button type="button" class="x" data-act="newe">Anuluj</button></form>`:''}
+    ${up.length?`<ul class="list">${up.map(row).join('')}</ul>`:'<p class="mut">Brak nadchodzących wydarzeń. Kliknij <b>+</b> w prawym górnym rogu, żeby dodać trening albo mecz.</p>'}
     ${past.length?`<details style="margin-top:16px"><summary>Minione (${past.length})</summary><ul class="list">${past.map(row).join('')}</ul></details>`:''}`;
 }
 
@@ -309,9 +318,10 @@ function rCal(){
 const RF=[['serve','Zagrywka'],['recv','Przyjęcie i obrona'],['att','Atak i kluczowi zawodnicy'],['plan','Nasz plan na nich']];
 function rRivals(){
   const rv=[...S.rivals].sort((a,b)=>String(a.name).localeCompare(String(b.name),'pl'));
-  $('#rbody').innerHTML=`<form class="form" id="rvf"><label>Nowa drużyna<input name="name" required placeholder="np. SP 45 Mokotów"></label><button>Dodaj rywala</button></form>
+  $('#plusr').setAttribute('aria-expanded',NEWR);
+  $('#rbody').innerHTML=`${NEWR?`<form class="form" id="rvf"><label>Nowa drużyna<input name="name" required placeholder="np. SP 45 Mokotów"></label><button>Dodaj rywala</button><button type="button" class="x" data-act="newr">Anuluj</button></form>`:''}
    ${rv.length?`<div class="cards">${rv.map(r=>`<article class="card"><header><h3>${esc(r.name)}</h3><button class="x" data-act="del" data-col="rivals" data-id="${esc(r.id)}">Usuń</button></header>
-   ${RF.map(([f,t])=>`<label>${t}<textarea data-col="rivals" data-id="${esc(r.id)}" data-f="${f}" placeholder="${f==='plan'?'np. zagrywać na nr 7, blok na lewym skrzydle':''}">${esc(r[f])}</textarea></label>`).join('')}</article>`).join('')}</div>`:'<p class="mut">Dodaj pierwszą drużynę, z którą gracie na WOMY.</p>'}`;
+   ${RF.map(([f,t])=>`<label>${t}<textarea data-col="rivals" data-id="${esc(r.id)}" data-f="${f}" placeholder="${f==='plan'?'np. zagrywać na nr 7, blok na lewym skrzydle':''}">${esc(r[f])}</textarea></label>`).join('')}</article>`).join('')}</div>`:'<p class="mut">Kliknij <b>+</b> w prawym górnym rogu, żeby dodać drużynę, z którą gracie na WOMY.</p>'}`;
 }
 
 
@@ -322,8 +332,8 @@ function rSquad(){
   const pp=[...S.players].sort(sortP),lu=S.cfg.lineup||{};
   const popt=v=>'<option value="">— rola —</option>'+pp.map(p=>`<option value="${esc(p.id)}"${p.id===v?' selected':''}>${esc((p.num?'#'+p.num+' ':'')+p.name)}</option>`).join('');
   $('#kbody').innerHTML=`<label style="max-width:420px;margin-top:12px">Nazwa drużyny<input data-col="cfg" data-id="team" data-f="name" value="${esc(S.cfg.team?.name)}" placeholder="np. SP 12 Warszawa"></label>
-   <div class="g2"><div><h3>Zawodnicy (${pp.length})</h3><ul class="list">${pp.map(p=>`<li style="flex-wrap:nowrap"><input style="width:64px;flex:none" data-col="players" data-id="${esc(p.id)}" data-f="num" value="${esc(p.num)}" aria-label="Numer"><input data-col="players" data-id="${esc(p.id)}" data-f="name" value="${esc(p.name)}" aria-label="Imię i nazwisko">
-     <select style="width:auto" data-col="players" data-id="${esc(p.id)}" data-f="pos" aria-label="Pozycja">${POS.map(x=>`<option${x===p.pos?' selected':''}>${x}</option>`).join('')}</select><button class="x" data-act="del" data-col="players" data-id="${esc(p.id)}">Usuń</button></li>`).join('')||'<li class="mut">Jeszcze nikogo. Dodajcie skład poniżej.</li>'}</ul>
+   <div class="g2"><div><h3>Zawodnicy (${pp.length})</h3><ul class="list">${pp.map(p=>`<li class="prow"><input class="pnum" data-col="players" data-id="${esc(p.id)}" data-f="num" value="${esc(p.num)}" aria-label="Numer"><input data-col="players" data-id="${esc(p.id)}" data-f="name" class="pnm" value="${esc(p.name)}" aria-label="Imię i nazwisko">
+     <select class="ppos" data-col="players" data-id="${esc(p.id)}" data-f="pos" aria-label="Pozycja">${POS.map(x=>`<option${x===p.pos?' selected':''}>${x}</option>`).join('')}</select><button class="x pdel" data-act="del" data-col="players" data-id="${esc(p.id)}">Usuń</button></li>`).join('')||'<li class="mut">Jeszcze nikogo. Dodajcie skład poniżej.</li>'}</ul>
      <form class="form" id="pf"><label>Nr<input name="num" inputmode="numeric"></label><label>Imię i nazwisko<input name="name" required></label><label>Pozycja<select name="pos">${POS.map(x=>`<option>${x}</option>`).join('')}</select></label><button>Dodaj zawodnika</button></form></div>
    <div><h3>Ustawienie wyjściowe (R1)</h3><p class="mut" style="font-size:14px">System 5-1 z libero, za rozgrywającym zawsze stoi przyjmujący. Przypisz osoby do ról, a boisko w zakładce Ustawienia pokaże ich numery we wszystkich obrotach.</p>
      ${SL.map(s=>`<label style="margin-top:8px">${RN[s]}<select data-lineup="${s}">${popt(lu[s])}</select></label>`).join('')}</div></div>
@@ -336,8 +346,9 @@ function rSquad(){
 function rHeader(){
   $('#teamName').textContent=S.cfg.team?.name||'Nasza drużyna';
   const up=S.events.filter(e=>e.date&&e.date>=today()).sort(byDate),nx=up.find(e=>e.type==='womy'||e.type==='mecz')||up[0];
-  if(nx){const d=dd(nx.date);$('#next').innerHTML=`<span class="big">${d===0?'Dziś':d===1?'Jutro':'Za '+d+' dni'}</span><span>${esc(TYPE[nx.type]||'')}: ${esc(nx.title)}</span>`}
-  else $('#next').innerHTML='<span class="big">—</span><span>Dodaj mecze w kalendarzu</span>';
+  if(nx){const d=dd(nx.date),dt=pd(nx.date),ty=TYPE[nx.type]||'',ti=String(nx.title||''),lab=ti.toLowerCase().startsWith(ty.toLowerCase())?ti:ty+': '+ti;
+    $('#next').innerHTML=`<span class="big">${d===0?'Dziś':d===1?'Jutro':'Za '+d+' dni'}</span><span>${esc(lab)}</span><span class="nd">${dt.getDate()} ${MON[dt.getMonth()]}${nx.time?' · '+esc(nx.time):''}</span>`}
+  else $('#next').innerHTML='<span class="nd">Dodaj mecze w kalendarzu, a tu pojawi się odliczanie.</span>';
   const ms=$('#me');if(document.activeElement!==ms){ms.innerHTML='<option value="">— wybierz —</option>'+[...S.players].sort(sortP).map(p=>`<option value="${esc(p.id)}">${esc((p.num?'#'+p.num+' ':'')+p.name)}</option>`).join('')+'<option value="trener">Trener</option>';ms.value=ME;if(ms.value!==ME)ms.value=''}
 }
 const VIEWS={ustawienia:rCourt,mecz:rMatch,statystyki:rStats,kalendarz:rCal,rywale:rRivals,sklad:rSquad};
@@ -345,7 +356,8 @@ let view='ustawienia',pend=false;
 const render=()=>VIEWS[view]();
 function go(){const h=location.hash.slice(1);view=VIEWS[h]?h:'ustawienia';
   document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+view);
-  document.querySelectorAll('#tabs a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+view?'page':'false'));render()}
+  document.querySelectorAll('#tabs a').forEach(a=>{const on=a.getAttribute('href')==='#'+view;a.setAttribute('aria-current',on?'page':'false');if(on)try{a.scrollIntoView({block:'nearest',inline:'center'})}catch(e){}});
+  const ty=$('#tabs').offsetTop;if(scrollY>ty)scrollTo(0,ty);render()}
 const typing=()=>{const a=document.activeElement;return a&&a.matches('input,textarea,select')&&$('#v-'+view).contains(a)};
 function changed(){rHeader();if(typing()){pend=true;return}render()}
 document.addEventListener('focusout',()=>{if(pend)setTimeout(()=>{if(typing())return;pend=false;render()},0)});
@@ -383,6 +395,8 @@ const ACT={
   qp:b=>{if(!PEND)return;const P=PEND;record({p:b.dataset.p,k:b.dataset.p?P.k:'',v:P.v,w:P.w,y:P.w===null?'':P.y})},
   qcancel:()=>{PEND=null;rMatch()},
   newm:()=>{NEWM=!NEWM;rMatch()},
+  newe:()=>{NEWE=!NEWE;rCal();if(NEWE)$('#evf input[name=title]')?.focus()},
+  newr:()=>{NEWR=!NEWR;rRivals();if(NEWR)$('#rvf input[name=name]')?.focus()},
   selp:b=>{SELP=SELP===b.dataset.p?'':b.dataset.p;rMatch()},
   ps:b=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;const st=M.sets[M.sets.length-1];st.ra=st.ra||[];st.ps=st.ps||[];
     const n=nextN(st),k=b.dataset.k,v=b.dataset.v;st.ps.push({p:b.dataset.p,k,v,n});
@@ -397,8 +411,10 @@ const ACT={
   resume:b=>{AM=b.dataset.id;LS.set('am',AM);rMatch()},
   stview:b=>{STSEL=b.dataset.id;location.hash='statystyki'},
   att:b=>{if(!ME)return toast('Najpierw wybierz u góry, kim jesteś.');upd('events',b.dataset.id,{att:{[ME]:b.dataset.v}})},
-  export:()=>{try{const blob=new Blob([JSON.stringify(snapshot(),null,1)],{type:'application/json'}),a=document.createElement('a');
-    a.href=URL.createObjectURL(blob);a.download='druzyna-'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){toast('Pobieranie zablokowane. Użyj przycisku Kopiuj dane.')}},
+  export:async()=>{const txt=JSON.stringify(snapshot(),null,1),fn='druzyna-'+today()+'.json';
+    if(window.claude&&claude.use){let dl=null;try{dl=await claude.use('downloads')}catch(e){}
+      if(dl){try{await dl.save({filename:fn,data:txt});toast('Kopia zapisana.')}catch(e){toast(e&&e.code==='declined'?'Anulowano zapis.':'Nie udało się zapisać pliku. Użyj przycisku Kopiuj dane.')}return}}
+    try{const blob=new Blob([txt],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){toast('Pobieranie zablokowane. Użyj przycisku Kopiuj dane.')}},
   copyjson:async()=>{try{await navigator.clipboard.writeText(JSON.stringify(snapshot()));toast('Skopiowano dane do schowka.')}catch(e){toast('Nie udało się skopiować.')}},
   del:b=>{if(b.dataset.col==='players'&&ME===b.dataset.id){ME='';LS.set('me','')}del(b.dataset.col,b.dataset.id)}
 };
@@ -408,8 +424,8 @@ main.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)r
 const FORMS={
   mf:f=>{NEWM=false;const id=uid(),M={opp:f.get('opp').trim(),date:f.get('date')||today(),at:Date.now(),done:false,sets:[{r0:+f.get('r0'),s0:+f.get('s0'),ra:[]}]};AM=id;LS.set('am',id);put('matches',id,M)},
   nsf:f=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.sets.push({r0:+f.get('r0'),s0:+f.get('s0'),ra:[]});Q='';saveMatch(M)},
-  evf:f=>{put('events',uid(),{type:f.get('type'),title:f.get('title').trim(),date:f.get('date'),time:f.get('time')||'',place:f.get('place').trim(),note:f.get('note').trim(),att:{}})},
-  rvf:f=>{put('rivals',uid(),{name:f.get('name').trim(),serve:'',recv:'',att:'',plan:''})},
+  evf:f=>{NEWE=false;put('events',uid(),{type:f.get('type'),title:f.get('title').trim(),date:f.get('date'),time:f.get('time')||'',place:f.get('place').trim(),note:f.get('note').trim(),att:{}})},
+  rvf:f=>{NEWR=false;put('rivals',uid(),{name:f.get('name').trim(),serve:'',recv:'',att:'',plan:''})},
   pf:f=>{put('players',uid(),{num:f.get('num').trim(),name:f.get('name').trim(),pos:f.get('pos')})}
 };
 main.addEventListener('toggle',e=>{if(e.target.id==='moreps')MOREPS=e.target.open},true);

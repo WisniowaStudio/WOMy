@@ -20,13 +20,12 @@
 <body>
 
 <header class="top band">
-  <div><h1 id="teamName">Nasza drużyna</h1><p class="sub">Centrum drużyny · cel: WOMY Warszawa</p></div>
-  <div class="next" id="next"><span class="big">—</span><span>Dodaj mecze w kalendarzu</span></div>
-  <label class="me">Jestem <select id="me"><option value="">— wybierz —</option></select></label>
+  <div class="tl"><h1 id="teamName">Nasza drużyna</h1><p class="sub">Centrum drużyny · cel: WOMY Warszawa</p></div>
+  <div class="tr"><div class="next" id="next"></div><label class="me"><span>Jestem</span><select id="me"><option value="">— wybierz —</option></select></label></div>
   <div class="stat" id="stat">Łączenie z danymi drużyny…</div>
 </header>
 <nav class="tabs scroll" id="tabs" aria-label="Sekcje">
-  <a href="#ustawienia">Ustawienia R1–R6</a><a href="#mecz">Mecze</a><a href="#statystyki">Statystyki</a><a href="#kalendarz">Kalendarz</a><a href="#rywale">Rywale</a><a href="#sklad">Skład</a>
+  <a href="#ustawienia">Ustawienia<span class="xl"> R1–R6</span></a><a href="#mecz">Mecze</a><a href="#statystyki">Statystyki</a><a href="#kalendarz">Kalendarz</a><a href="#rywale">Rywale</a><a href="#sklad">Skład</a>
 </nav>
 
 <main id="main">
@@ -41,8 +40,8 @@
         <rect x="15" y="40" width="270" height="90" fill="#e67d2e"/>
         <g stroke="#fff" stroke-width="2" fill="none"><rect x="15" y="40" width="270" height="270"/><line x1="15" y1="130" x2="285" y2="130"/></g>
         <rect x="4" y="33" width="292" height="7" fill="#0f1c2e"/><rect x="4" y="30" width="292" height="3" fill="#fff"/>
-        <text x="150" y="21" fill="#c9d7ee" font-size="11" font-family="Barlow" text-anchor="middle">Siatka · strona rywala</text>
-        <text id="phase" x="150" y="343" fill="#c9d7ee" font-size="10" font-family="Barlow" text-anchor="middle">Linia końcowa i pole zagrywki</text>
+        <text x="150" y="21" fill="#c9d7ee" font-size="11" font-family="Barlow,system-ui,sans-serif" text-anchor="middle">Siatka · strona rywala</text>
+        <text id="phase" x="150" y="343" fill="#c9d7ee" font-size="10" font-family="Barlow,system-ui,sans-serif" text-anchor="middle">Linia końcowa i pole zagrywki</text>
         <defs><marker id="ahd" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#0f1c2e"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#d7192d"/></marker></defs>
         <g class="zn" id="zn"></g><g id="arrows"></g><g id="toks"></g>
       </svg></div>
@@ -51,7 +50,7 @@
     <div>
       <p class="mut" style="margin-bottom:6px">Ustawienie (kolejność w meczu)</p><div class="seg" id="rots"></div>
       <p class="mut" style="margin-bottom:6px">Moment akcji</p><div class="seg" id="modes"></div>
-      <div class="seg"><button data-act="play">Odtwórz: przyjęcie → rozegranie → atak → powrót</button><button data-act="rotnext">Następny obrót</button></div>
+      <div class="seg"><button data-act="play" class="playb">Odtwórz całą akcję<small>przyjęcie → rozegranie → atak → powrót</small></button><button data-act="rotnext">Następny obrót</button></div>
       <div class="info" id="rinfo"></div>
     </div>
   </div>
@@ -68,13 +67,13 @@
 </section>
 
 <section class="view band wrap" id="v-kalendarz" hidden>
-  <h2>Kalendarz i obecność</h2>
+  <div class="vhead"><h2>Kalendarz i obecność</h2><button class="plus" id="plusc" data-act="newe" aria-label="Dodaj wydarzenie" title="Dodaj wydarzenie">+</button></div>
   <p class="mut">Treningi, mecze i etapy WOMY. Wybierz u góry, kim jesteś, i zaznacz, czy będziesz.</p>
   <div id="cbody"></div>
 </section>
 
 <section class="view band wrap" id="v-rywale" hidden>
-  <h2>Rywale</h2>
+  <div class="vhead"><h2>Rywale</h2><button class="plus" id="plusr" data-act="newr" aria-label="Dodaj rywala" title="Dodaj rywala">+</button></div>
   <p class="mut">Co wiecie o drużynach, z którymi gracie lub które oglądaliście. Zapisuje się po wyjściu z pola.</p>
   <div id="rbody"></div>
 </section>
