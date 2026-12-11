@@ -92,8 +92,8 @@ function layout(r,mode){
     const sv=S.cfg.receive?.['R'+r];
     if(sv)act.forEach(s=>{const p=sv[s];if(Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))P[s]=[p[0],p[1]]});
     else if(!pre)repair(P,z,act,new Set(rc));
-  }else if(mode==='atak')act.forEach(s=>{const b=attackTarget(s,{fr,z});
-    P[s]=RC[s]==='s'?b:!b?[.42,.58]:fr(s)?[b[0],.13]:[b[0],.42]});
+  }else if(mode==='atak'){const B=layout(r,'przyjecie').P;act.forEach(s=>{const b=attackTarget(s,{fr,z});
+    P[s]=RC[s]==='s'?b:!b?[...(B[s]||[.42,.7])]:fr(s)?[b[0],.13]:[b[0],.42]})}
   else act.forEach(s=>{const t=RC[s];
     P[s]=fr(s)?(t==='p'?[.17,.12]:t==='m'?[.5,.1]:[.83,.12]):(t==='l'||t==='m'?[.17,.8]:t==='p'?[.5,.88]:[.83,.8])});
   return{z,P,act,bm,useL,fr};
@@ -158,7 +158,7 @@ function rCourt(){
     przyjecie:`Przyjmują: ${esc(slotName('OH1'))}, ${esc(slotName('OH2'))} i libero. Strzałki pokazują, kto gdzie biegnie po przyjęciu: <b style="color:#d7192d">czerwona</b> to rozgrywający do rozegrania, czarne to atakujący na miejsca ataku, przerywane to atak z drugiej linii. ${sFront?'Rozgrywający jest z przodu i czeka przy siatce.':'Rozgrywający wybiega z tyłu do siatki.'} ${locked()?'Pozycje są <b>zablokowane</b>. Kliknij małą kłódkę w rogu boiska, żeby je przesuwać.':'<b>Przeciągnij żetony</b>, żeby ustawić wasz wariant przyjęcia. Potem zablokuj kłódką.'} ${saved?` <button class="x" data-act="rreset">Przywróć domyślne</button>`:''}`,
     zagrywka:`Zagrywa: <b>${esc(slotName(srv))}</b>. Libero nie zagrywa za środkowego, chyba że wasz regulamin na to pozwala. Po uderzeniu piłki wszyscy przechodzą na swoje pozycje.`,
     rozegranie:'Najpierw rozgrywający wbiega do siatki na miejsce rozegrania. Reszta jeszcze stoi tak jak w przyjęciu.',
-    atak:'Rozgrywający wchodzi do siatki i rozgrywa. Atakujący nabiegają do ataku: z przodu pod siatkę, z drugiej linii za linię 3 m. Libero asekuruje atak.',
+    atak:'Rozgrywający wchodzi do siatki i rozgrywa. Atakujący nabiegają do ataku: z przodu pod siatkę, z drugiej linii za linię 3 m. Libero nie atakuje: zostaje z tyłu w obronie.',
     gra:'Pozycje po przejściu: z przodu przyjmujący na lewym skrzydle, środkowy w środku, rozgrywający lub atakujący po prawej. Z tyłu libero na 5, przyjmujący na 6, rozgrywający lub atakujący na 1.'};
   $('#rinfo').innerHTML=`<h3>R${r} · rozgrywający w strefie ${r}</h3>
     <div class="rows"><span class="mut">Przód 4–3–2</span><b>${byZ([4,3,2])}</b><span class="mut">Tył 5–6–1</span><b>${byZ([5,6,1])}</b><span class="mut">Zagrywa</span><b>${esc(slotName(srv))}</b><span class="mut">Atakujący z przodu</span><b>${sFront?'2 (rozgrywający z przodu, trudniejsze ustawienie)':'3 (rozgrywający z tyłu)'}</b></div>
@@ -250,7 +250,7 @@ function pstPanel(t,sv){
     ${t.srv&&srvP?`<div class="why"><span class="mut">Zagrywa ${esc(pName(srvP.id))}</span>${PS.srv[1].map(([v,n])=>`<button class="chip" data-act="ps" data-p="${esc(srvP.id)}" data-k="srv" data-v="${v}">${n}</button>`).join('')}</div>`:''}
     <div class="seg pgrid" style="margin:8px 0 4px">${court.map(p=>chip(p,1)).join('')}${rest.length?rest.map(p=>chip(p,0)).join(''):''}</div>
     ${court.length<6?'<p class="mut" style="font-size:14px">Przypisz zawodników do ról w zakładce Skład, żeby strona wiedziała, kto jest na boisku (obwódka) i kto zagrywa.</p>':''}
-    ${SELP?['rec','att','blk','srv'].map(k=>row(k,SELP)).join(''):'<p class="mut" style="font-size:14px">Wybierz zawodnika, potem jego akcję. As, błąd zagrywki, atak +1 i −1 oraz blok punktowy same dopisują punkt.</p>'}</div>`;
+    ${SELP?(SELP===S.cfg.lineup?.L||pl(SELP)?.pos==='Libero'?['rec']:['rec','att','blk','srv']).map(k=>row(k,SELP)).join(''):'<p class="mut" style="font-size:14px">Wybierz zawodnika, potem jego akcję. As, błąd zagrywki, atak +1 i −1 oraz blok punktowy same dopisują punkt.</p>'}</div>`;
 }
 
 /* ---------- statystyki ---------- */
