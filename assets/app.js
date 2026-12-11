@@ -115,6 +115,18 @@ const cx=x=>15+x*270,cy=y=>40+y*270;
 $('#zn').innerHTML=[1,2,3,4,5,6].map(z=>`<text x="${cx(ZX[z])}" y="${cy(ZY[z])+10}">${z}</text>`).join('');
 $('#toks').innerHTML=SL.map(s=>`<g class="tok r-${RC[s]}" id="tok-${s}" data-s="${s}" style="transform:translate(150px,175px);opacity:0"><circle r="19"/><text class="t1" dy="6"></text></g>`).join('');
 let LAY=null;
+function attackTarget(s,L){const t=RC[s],f=L.fr(s);
+  if(t==='s')return[.62,.05];if(t==='l')return null;
+  if(f){const sw=L.z.OPP===4;return t==='m'?[.45,.29]:(t==='p')!==sw?[.07,.29]:[.93,.29]}
+  return t==='p'?[.45,.44]:t==='a'?[.86,.44]:null}
+function drawArrows(L){const g=$('#arrows');
+  if(CR.mode!=='przyjecie'){g.style.opacity=0;return}
+  g.innerHTML=L.act.map(s=>{const a=L.P[s],b=attackTarget(s,L);if(!a||!b)return'';
+    const x1=cx(a[0]),y1=cy(a[1]),x2=cx(b[0]),y2=cy(b[1]),dx=x2-x1,dy=y2-y1,d=Math.hypot(dx,dy);if(d<30)return'';
+    const ux=dx/d,uy=dy/d,sx=x1+ux*21,sy=y1+uy*21,ex=x2-ux*4,ey=y2-uy*4,bend=(a[0]<b[0]?-1:1)*Math.min(26,d*.18),mx=(sx+ex)/2-uy*bend,my=(sy+ey)/2+ux*bend;
+    const S=RC[s]==='s',back=!L.fr(s)&&!S;
+    return`<path class="${S?'as':'ad'}${back?' bk':''}" marker-end="url(#${S?'ahs':'ahd'})" d="M${sx.toFixed(1)},${sy.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}"/>`}).join('');
+  g.style.opacity=1}
 function drawCourt(){
   const L=LAY=layout(CR.r,CR.mode);
   SL.forEach(s=>{const g=$('#tok-'+s);let p=L.P[s],o=1;
@@ -122,7 +134,7 @@ function drawCourt(){
     if(p)g.style.transform=`translate(${cx(p[0]).toFixed(1)}px,${cy(p[1]).toFixed(1)}px)`;
     g.style.opacity=o;g.querySelector('.t1').textContent=slotTag(s);g.setAttribute('aria-label',slotName(s))});
   const bad=new Set();if(CR.mode==='przyjecie'||CR.mode==='strefy')faults(L.P,L.z,L.act).forEach(([a,b])=>{bad.add(a);bad.add(b)});L.bad=bad;
-  SL.forEach(s=>$('#tok-'+s).classList.toggle('bad',bad.has(s)));
+  SL.forEach(s=>$('#tok-'+s).classList.toggle('bad',bad.has(s)));drawArrows(L);
   $('#zn').style.opacity=CR.mode==='strefy'||CR.mode==='zagrywka'?1:0;
   const lk=locked(),lb=$('#lockbtn');lb.setAttribute('aria-pressed',lk);lb.title=lb.ariaLabel=lk?'Pozycje zablokowane, kliknij, aby odblokować':'Pozycje odblokowane, kliknij, aby zablokować';
   lb.innerHTML=`<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="${lk?'M8 11V7a4 4 0 0 1 8 0v4':'M8 11V7a4 4 0 0 1 7.6-1.8'}"/></svg>`;
@@ -139,7 +151,7 @@ function rCourt(){
   const srv=Object.keys(z).find(s=>z[s]===1&&s!=='L');
   const sFront=fr('S'),saved=!!S.cfg.receive?.['R'+r];
   const tips={strefy:'Tak musicie stać w chwili zagrywki. Zasada: każdy z przodu stoi bliżej siatki niż jego „para” z tyłu (4–5, 3–6, 2–1), a w rzędzie zachowujecie kolejność lewo–prawo.',
-    przyjecie:`Przyjmują: ${esc(slotName('OH1'))}, ${esc(slotName('OH2'))} i libero. ${sFront?'Rozgrywający jest z przodu i czeka przy siatce.':'Rozgrywający wybiega z tyłu do siatki.'} ${locked()?'Pozycje są <b>zablokowane</b>. Kliknij małą kłódkę w rogu boiska, żeby je przesuwać.':'<b>Przeciągnij żetony</b>, żeby ustawić wasz wariant przyjęcia. Potem zablokuj kłódką.'} ${saved?` <button class="x" data-act="rreset">Przywróć domyślne</button>`:''}`,
+    przyjecie:`Przyjmują: ${esc(slotName('OH1'))}, ${esc(slotName('OH2'))} i libero. Strzałki pokazują, kto gdzie biegnie po przyjęciu: <b style="color:#d7192d">czerwona</b> to rozgrywający do rozegrania, czarne to atakujący na miejsca ataku, przerywane to atak z drugiej linii. ${sFront?'Rozgrywający jest z przodu i czeka przy siatce.':'Rozgrywający wybiega z tyłu do siatki.'} ${locked()?'Pozycje są <b>zablokowane</b>. Kliknij małą kłódkę w rogu boiska, żeby je przesuwać.':'<b>Przeciągnij żetony</b>, żeby ustawić wasz wariant przyjęcia. Potem zablokuj kłódką.'} ${saved?` <button class="x" data-act="rreset">Przywróć domyślne</button>`:''}`,
     zagrywka:`Zagrywa: <b>${esc(slotName(srv))}</b>. Libero nie zagrywa za środkowego, chyba że wasz regulamin na to pozwala. Po uderzeniu piłki wszyscy przechodzą na swoje pozycje.`,
     gra:'Pozycje po przejściu: z przodu przyjmujący na lewym skrzydle, środkowy w środku, rozgrywający lub atakujący po prawej. Z tyłu libero na 5, przyjmujący na 6, rozgrywający lub atakujący na 1.'};
   $('#rinfo').innerHTML=`<h3>R${r} · rozgrywający w strefie ${r}</h3>
@@ -152,7 +164,7 @@ function rCourt(){
   const loc=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const l=p.matrixTransform(svg.getScreenCTM().inverse());return[Math.min(1.1,Math.max(-.04,(l.x-15)/270)),Math.min(1.15,Math.max(.03,(l.y-40)/270))]};
   svg.addEventListener('pointerdown',e=>{const g=e.target.closest('.tok');if(!g||CR.mode!=='przyjecie'||!LAY.P[g.dataset.s])return;
     if(locked()){toast('Pozycje są zablokowane. Kliknij kłódkę, żeby je przesuwać.');return}
-    dg={s:g.dataset.s,g,p:null};g.style.transition='none';svg.setPointerCapture(e.pointerId);e.preventDefault()});
+    dg={s:g.dataset.s,g,p:null};g.style.transition='none';$('#arrows').style.opacity=0;svg.setPointerCapture(e.pointerId);e.preventDefault()});
   svg.addEventListener('pointermove',e=>{if(!dg)return;dg.p=loc(e);dg.g.style.transform=`translate(${cx(dg.p[0])}px,${cy(dg.p[1])}px)`});
   const end=()=>{if(!dg)return;const {s,g,p}=dg;dg=null;g.style.transition='';if(!p)return;
     const cur=plain(S.cfg.receive),k='R'+CR.r,row={};LAY.act.forEach(x=>row[x]=LAY.P[x].map(v=>+v.toFixed(3)));
@@ -183,8 +195,8 @@ function quick(t,sv){
   const W=[['att','+','Atak'],['blk','pkt','Blok'],['','','Błąd rywala']],Lo=[['att','-','Błąd ataku'],['att','-','Zablokowani'],['','','Atak rywala'],['','','Inny błąd']];
   const btn=(w,[k,v,y])=>`<button class="qm ${w?'pos':'neg'}${PEND&&PEND.y===y?' on':''}" data-act="qm" data-w="${w}" data-k="${k}" data-v="${v}" data-y="${esc(y)}">${y}</button>`;
   let pick='';
-  if(PEND){const cand=G.act.filter(s=>RC[s]!=='l'&&(PEND.k!=='blk'||fr(s))).sort((a,b)=>fr(b)-fr(a));
-    pick=`<div class="pick"><span class="mut">${esc(PEND.y)}: kto?</span>${cand.map(s=>`<button class="chip${fr(s)?' court':''}" data-act="qp" data-p="${esc(pid(s))}">${esc(nm(s))}</button>`).join('')}<button class="chip" data-act="qp" data-p="">Bez zawodnika</button><button class="x" data-act="qcancel">Anuluj</button></div>`}
+  if(PEND){const cand=G.act.filter(s=>PEND.k==='blk'?fr(s):RC[s]!=='l'&&(fr(s)?RC[s]!=='s':RC[s]==='p'||RC[s]==='a')).sort((a,b)=>fr(b)-fr(a));
+    pick=`<div class="pick"><span class="mut">${esc(PEND.y)}: kto?</span>${cand.map(s=>`<button class="chip${fr(s)?' court':''}" data-act="qp" data-p="${esc(pid(s))}">${esc(nm(s))}${fr(s)?'':' · 2. linia'}</button>`).join('')}<button class="chip" data-act="qp" data-p="">Bez zawodnika</button><button class="x" data-act="qcancel">Anuluj</button></div>`}
   return`<div class="pst"><h3>1. ${t.srv?'Zagrywka':'Przyjęcie: kto i jak?'}</h3>${first}
     <h3 style="margin-top:16px">2. Jak skończyła się akcja?</h3>
     <div class="qgrid"><div><span class="mut">Punkt dla nas</span><div class="seg">${W.map(x=>btn(1,x)).join('')}</div></div><div><span class="mut">Punkt dla rywala</span><div class="seg">${Lo.map(x=>btn(0,x)).join('')}</div></div></div>
