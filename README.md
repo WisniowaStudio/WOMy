@@ -2,7 +2,7 @@
 
 Strona dla szkolnej drużyny siatkarskiej, która przygotowuje się do **WOMY – Warszawskiej Olimpiady Młodzieży**. Działa w przeglądarce na telefonie i komputerze. Można ją też zainstalować na ekranie głównym jak aplikację.
 
-**Strona online:** https://nikodynn.github.io/druzyna-siatkowka/
+**Strona online:** https://nikodynn.github.io/WOMy/
 
 ![Zrzut ekranu: interaktywne boisko z ustawieniem R1](docs/screenshot.png)
 
