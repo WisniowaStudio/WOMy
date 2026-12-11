@@ -145,7 +145,7 @@ function drawCourt(){
   $('#court').classList.toggle('drag',CR.mode==='przyjecie'&&!lk);
 }
 function legalBox(){const v=faults(LAY.P,LAY.z,LAY.act);
-  if(!v.length)return'<div class="legal ok">Ustawienie zgodne z przepisami: nikt nie stoi przed swoją parą ani nie zamienił się stronami.</div>';
+  if(!v.length)return'<div class="legal ok">Ustawienie zgodne z przepisami.</div>';
   return`<div class="legal no"><b>Błąd ustawienia</b> (zaznaczone na czerwono):<br>${v.map(([a,b,k])=>k==='y'?`${esc(slotName(a))} (strefa ${LAY.z[a]}) musi stać bliżej siatki niż ${esc(slotName(b))} (strefa ${LAY.z[b]}).`:`${esc(slotName(a))} (strefa ${LAY.z[a]}) musi stać bardziej w lewo niż ${esc(slotName(b))} (strefa ${LAY.z[b]}).`).join('<br>')}</div>`}
 function rCourt(){
   $('#rots').innerHTML=GAME.map(r=>`<button class="chip" data-act="rot" data-r="${r}" aria-pressed="${CR.r===r}">R${r}</button>`).join('');
@@ -154,16 +154,9 @@ function rCourt(){
   const {z,act,fr}=LAY,r=CR.r,byZ=zs=>zs.map(n=>{const s=act.find(x=>z[x]===n)||Object.keys(z).find(x=>z[x]===n&&x!=='L');return esc(slotName(s))}).join(' · ');
   const srv=Object.keys(z).find(s=>z[s]===1&&s!=='L');
   const sFront=fr('S'),saved=!!S.cfg.receive?.['R'+r];
-  const tips={strefy:'Tak musicie stać w chwili zagrywki. Zasada: każdy z przodu stoi bliżej siatki niż jego „para” z tyłu (4–5, 3–6, 2–1), a w rzędzie zachowujecie kolejność lewo–prawo.',
-    przyjecie:`Przyjmują: ${esc(slotName('OH1'))}, ${esc(slotName('OH2'))} i libero. Strzałki pokazują, kto gdzie biegnie po przyjęciu: <b style="color:#d7192d">czerwona</b> to rozgrywający do rozegrania, czarne to atakujący na miejsca ataku, przerywane to atak z drugiej linii. ${sFront?'Rozgrywający jest z przodu i czeka przy siatce.':'Rozgrywający wybiega z tyłu do siatki.'} ${locked()?'Pozycje są <b>zablokowane</b>. Kliknij małą kłódkę w rogu boiska, żeby je przesuwać.':'<b>Przeciągnij żetony</b>, żeby ustawić wasz wariant przyjęcia. Potem zablokuj kłódką.'} ${saved?` <button class="x" data-act="rreset">Przywróć domyślne</button>`:''}`,
-    zagrywka:`Zagrywa: <b>${esc(slotName(srv))}</b>. Libero nie zagrywa za środkowego, chyba że wasz regulamin na to pozwala. Po uderzeniu piłki wszyscy przechodzą na swoje pozycje.`,
-    rozegranie:'Najpierw rozgrywający wbiega do siatki na miejsce rozegrania. Reszta jeszcze stoi tak jak w przyjęciu.',
-    atak:'Rozgrywający wchodzi do siatki i rozgrywa. Atakujący nabiegają do ataku: z przodu pod siatkę, z drugiej linii za linię 3 m. Libero nie atakuje: zostaje z tyłu w obronie.',
-    gra:'Pozycje po przejściu: z przodu przyjmujący na lewym skrzydle, środkowy w środku, rozgrywający lub atakujący po prawej. Z tyłu libero na 5, przyjmujący na 6, rozgrywający lub atakujący na 1.'};
   $('#rinfo').innerHTML=`<h3>R${r} · rozgrywający w strefie ${r}</h3>
-    <div class="rows"><span class="mut">Przód 4–3–2</span><b>${byZ([4,3,2])}</b><span class="mut">Tył 5–6–1</span><b>${byZ([5,6,1])}</b><span class="mut">Zagrywa</span><b>${esc(slotName(srv))}</b><span class="mut">Atakujący z przodu</span><b>${sFront?'2 (rozgrywający z przodu, trudniejsze ustawienie)':'3 (rozgrywający z tyłu)'}</b></div>
-    <div class="tip">${tips[CR.mode]}</div>${CR.mode==='przyjecie'||CR.mode==='strefy'?legalBox():''}
-    <p class="mut" style="margin-top:10px;font-size:14px">Kolejność w meczu: R1 → R6 → R5 → R4 → R3 → R2. Nazwiska przypiszesz w zakładce Skład.</p>`;
+    <div class="rows"><span class="mut">Przód 4–3–2</span><b>${byZ([4,3,2])}</b><span class="mut">Tył 5–6–1</span><b>${byZ([5,6,1])}</b><span class="mut">Zagrywa</span><b>${esc(slotName(srv))}</b></div>
+    ${CR.mode==='przyjecie'||CR.mode==='strefy'?legalBox():''}${CR.mode==='przyjecie'&&saved?'<button class="x" style="margin-top:8px" data-act="rreset">Przywróć domyślne ustawienie przyjęcia</button>':''}`;
 }
 /* przeciąganie w trybie przyjęcia */
 {const svg=$('#court');let dg=null;
@@ -251,7 +244,7 @@ function pstPanel(t,sv){
     ${t.srv&&srvP?`<div class="why"><span class="mut">Zagrywa ${esc(pShort(srvP.id))}</span>${PS.srv[1].map(([v,n])=>`<button class="chip" data-act="ps" data-p="${esc(srvP.id)}" data-k="srv" data-v="${v}">${n}</button>`).join('')}</div>`:''}
     <div class="seg pgrid" style="margin:8px 0 4px">${court.map(p=>chip(p,1)).join('')}${rest.length?rest.map(p=>chip(p,0)).join(''):''}</div>
     ${court.length<6?'<p class="mut" style="font-size:14px">Przypisz zawodników do ról w zakładce Skład, żeby strona wiedziała, kto jest na boisku (obwódka) i kto zagrywa.</p>':''}
-    ${SELP?(SELP===S.cfg.lineup?.L||pl(SELP)?.pos==='Libero'?['rec']:['rec','att','blk','srv']).map(k=>row(k,SELP)).join(''):'<p class="mut" style="font-size:14px">Wybierz zawodnika, potem jego akcję. As, błąd zagrywki, atak +1 i −1 oraz blok punktowy same dopisują punkt.</p>'}</div>`;
+    ${SELP?(SELP===S.cfg.lineup?.L||pl(SELP)?.pos==='Libero'?['rec']:['rec','att','blk','srv']).map(k=>row(k,SELP)).join(''):'<p class="mut" style="font-size:14px">Wybierz zawodnika, potem jego akcję.</p>'}</div>`;
 }
 
 /* ---------- statystyki ---------- */
@@ -264,7 +257,7 @@ function pagg(ms){const P={};ms.forEach(m=>(m.sets||[]).forEach(s=>(s.ps||[]).fo
 function pTable(ms){const P=pagg(ms),ids=Object.keys(P);if(!ids.length)return'';
   const g=(o,k)=>o[k]||0,c=v=>v?`<b>${v}</b>`:'<span class="mut">0</span>';
   ids.sort((a,b)=>{const pa=pl(a),pb=pl(b);return pa&&pb?sortP(pa,pb):pa?-1:1});
-  return`<h3 style="margin-top:8px">Statystyki zawodników</h3><p class="mut" style="font-size:14px">Skuteczność ataku = atak +1 / wszystkie ataki. Przyjęcie dobre = (pozytywne + idealne) / wszystkie przyjęcia.</p>
+  return`<h3 style="margin-top:8px">Statystyki zawodników</h3>
   <div class="scroll ptabw"><table class="ptab"><thead><tr><th></th><th class="grp sep">Blok</th><th class="grp sep" colspan="4">Atak</th><th class="grp sep" colspan="3">Zagrywka</th><th class="grp sep" colspan="4">Przyjęcie</th></tr>
   <tr><th>Zawodnik</th><th class="sep">pkt</th><th class="sep">+1</th><th>0</th><th>−1</th><th>skut.</th><th class="sep">błąd</th><th>poz.</th><th>as</th><th class="sep">błąd</th><th>poz.</th><th>ideal.</th><th>dobre</th></tr></thead><tbody>
   ${ids.map(id=>{const o=P[id],at=g(o,'att:+')+g(o,'att:0')+g(o,'att:-'),rc=g(o,'rec:neg')+g(o,'rec:poz')+g(o,'rec:perf');
@@ -286,12 +279,12 @@ function rStats(){
   const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
   const reasons=(o,c)=>{const e=Object.entries(o).sort((x,y)=>(x[0]==='Brak informacji')-(y[0]==='Brak informacji')||y[1]-x[1]),mx=Math.max(1,...e.map(x=>x[1]));return e.length?e.map(([k,v])=>bar(esc(k),v/mx*100,v,k==='Brak informacji'?'na':c)).join(''):'<p class="mut">Brak punktów w tym zakresie.</p>'};
   $('#sbody').innerHTML=`<h2>${worst===best?`Bilans ustawień: R${worst} (${sg(pmOf(a.R[worst]))})`:`Najsłabsze ustawienie: R${worst} (${sg(pmOf(a.R[worst]))}), najlepsze: R${best} (${sg(pmOf(a.R[best]))})`}</h2>
-   <p class="mut">Bilans to punkty zdobyte minus stracone w danym ustawieniu. Najsłabsze ustawienie ćwiczcie na treningu najczęściej.</p>${sel}
+   ${sel}
    <div class="figs"><div class="fg"><span class="mut">Side-out</span><b>${pct(T.rw,T.rn)}%</b><span class="mut">${T.rw}/${T.rn} przy przyjęciu</span></div><div class="fg"><span class="mut">Break</span><b>${pct(T.sw,T.sn)}%</b><span class="mut">${T.sw}/${T.sn} przy zagrywce</span></div><div class="fg"><span class="mut">Akcje</span><b>${a.n}</b><span class="mut">${ms.length} ${ms.length===1?'mecz':'mecze/ów'}</span></div></div>
    ${ptab}
-   <div class="g2"><div><h3>Każde ustawienie</h3><p class="mut" style="font-size:14px">Side-out: % akcji wygranych, gdy przyjmujecie. Break: % wygranych przy własnej zagrywce.</p>
+   <div class="g2"><div><h3>Każde ustawienie</h3>
      ${GAME.map(r=>{const o=a.R[r],pm=pmOf(o);return`<div class="rrow"><b class="rl">R${r}</b><div>${bar('Side-out',pct(o.rw,o.rn),pct(o.rw,o.rn)+'% ('+o.rw+'/'+o.rn+')','so')}${bar('Break',pct(o.sw,o.sn),pct(o.sw,o.sn)+'% ('+o.sw+'/'+o.sn+')','br')}</div><b class="pm ${pm>0?'good':pm<0?'bad':''}">${sg(pm)}</b></div>`}).join('')}</div>
-   <div><h3>Przyjęcie a punkt</h3><p class="mut" style="font-size:14px">Jak często wygrywacie akcję po danej jakości przyjęcia.</p>
+   <div><h3>Przyjęcie a punkt</h3>
      ${[...QS,['?','Brak informacji']].map(([k,n])=>{const q=a.Qa[k]||{n:0,w:0};if(k==='?'&&!q.n)return'';return bar(k==='?'?n:`${k} ${n}`,pct(q.w,q.n),q.n?pct(q.w,q.n)+'% ('+q.w+'/'+q.n+')':'brak',k==='?'?'na':'so')}).join('')}
      <h3 style="margin-top:22px">Skąd nasze punkty</h3>${reasons(a.W,'so')}<h3 style="margin-top:22px">Skąd punkty rywala</h3>${reasons(a.L,'br')}</div></div>`;
 }
@@ -333,12 +326,10 @@ function rSquad(){
   const popt=v=>'<option value="">— rola —</option>'+pp.map(p=>`<option value="${esc(p.id)}"${p.id===v?' selected':''}>${esc((p.num?'#'+p.num+' ':'')+p.name)}</option>`).join('');
   $('#kbody').innerHTML=`<label style="max-width:420px;margin-top:12px">Nazwa drużyny<input data-col="cfg" data-id="team" data-f="name" value="${esc(S.cfg.team?.name)}" placeholder="np. SP 12 Warszawa"></label>
    <div class="g2"><div><div class="vhead"><h3>Zawodnicy (${pp.length})</h3><button class="pencil" data-act="editp" aria-pressed="${EDITP}" aria-label="${EDITP?'Zatwierdź zmiany zawodników':'Edytuj zawodników'}" title="${EDITP?'Zatwierdź zmiany':'Edytuj zawodników'}">${EDITP?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>'}</button></div>
-     ${EDITP?`<p class="mut editnote">Tryb edycji: zmiany zapisują się po wyjściu z pola. Kliknij ptaszek, gdy skończysz.</p>`:''}
      <ul class="list">${EDITP?pp.map(p=>`<li class="prow"><input class="pnum" data-col="players" data-id="${esc(p.id)}" data-f="num" value="${esc(p.num)}" aria-label="Numer"><input data-col="players" data-id="${esc(p.id)}" data-f="name" class="pnm" value="${esc(p.name)}" aria-label="Imię i nazwisko">
      <select class="ppos" data-col="players" data-id="${esc(p.id)}" data-f="pos" aria-label="Pozycja">${POS.map(x=>`<option${x===p.pos?' selected':''}>${x}</option>`).join('')}</select><button class="x pdel" data-act="del" data-col="players" data-id="${esc(p.id)}">Usuń</button></li>`).join('')||'<li class="mut">Jeszcze nikogo. Dodaj pierwszą osobę poniżej.</li>':pp.map(p=>`<li class="pread"><span class="pnr">${esc(String(p.num??'').trim()||'–')}</span><span class="pnm2"><b>${esc(p.name)}</b><span class="mut">${esc(p.pos||'')}</span></span></li>`).join('')||'<li class="mut">Jeszcze nikogo. Kliknij ołówek obok nagłówka, żeby dodać zawodników.</li>'}</ul>
      ${EDITP?`<form class="form" id="pf"><label>Nr<input name="num" inputmode="numeric"></label><label>Imię i nazwisko<input name="name" required></label><label>Pozycja<select name="pos">${POS.map(x=>`<option>${x}</option>`).join('')}</select></label><button>Dodaj zawodnika</button></form>`:''}</div>
    <div><div class="vhead"><h3>Ustawienie wyjściowe (R1)</h3><button class="pencil" data-act="editl" aria-pressed="${EDITL}" aria-label="${EDITL?'Zatwierdź ustawienie wyjściowe':'Edytuj ustawienie wyjściowe'}" title="${EDITL?'Zatwierdź zmiany':'Edytuj ustawienie wyjściowe'}">${EDITL?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>'}</button></div>
-     <p class="mut" style="font-size:14px">System 5-1 z libero, za rozgrywającym zawsze stoi przyjmujący. ${EDITL?'Wybierz osobę do każdej roli i kliknij ptaszek, gdy skończysz.':'Boisko w zakładce Ustawienia pokazuje te osoby we wszystkich obrotach.'}</p>
      ${EDITL?SL.map(s=>`<label style="margin-top:8px">${RN[s]}<select data-lineup="${s}">${popt(lu[s])}</select></label>`).join(''):`<ul class="list">${SL.map(s=>{const p=pl(lu[s]);return`<li class="lread"><span class="mut">${RN[s]}</span>${p?`<b>${esc(pName(p.id))}</b>`:'<span class="mut">nie przypisano</span>'}</li>`}).join('')}</ul>`}</div></div>
    <div class="backup"><h3>Kopia zapasowa i przenoszenie danych</h3>
      <p class="mut">Pobierz plik z całą drużyną (skład, kalendarz, mecze, rywale) i wyślij go innym, np. na grupie. Po wczytaniu pliku ich strona będzie miała te same dane. Wpisy o tych samych nazwach zostaną nadpisane.</p>

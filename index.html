@@ -48,7 +48,7 @@
       <div class="legend"><span><i style="background:var(--ball)"></i>Rozgrywający</span><span><i style="background:#c2185b"></i>Atakujący</span><span><i style="background:#1a4f96"></i>Przyjmujący</span><span><i style="background:#0f1c2e;outline:1px solid #888"></i>Środkowy</span><span><i style="background:#24a866"></i>Libero</span></div>
     </div>
     <div>
-      <p class="mut" style="margin-bottom:6px">Ustawienie (kolejność w meczu)</p><div class="seg" id="rots"></div>
+      <p class="mut" style="margin-bottom:6px">Ustawienie</p><div class="seg" id="rots"></div>
       <p class="mut" style="margin-bottom:6px">Moment akcji</p><div class="seg" id="modes"></div>
       <div class="seg"><button data-act="play" class="playb">Odtwórz całą akcję<small>przyjęcie → rozegranie → atak → powrót</small></button><button data-act="rotnext">Następny obrót</button></div>
       <div class="info" id="rinfo"></div>
@@ -58,7 +58,6 @@
 
 <section class="view band wrap" id="v-mecz" hidden>
   <div class="vhead"><h2>Mecze</h2><button class="plus" id="plusm" data-act="newm" aria-label="Dodaj nowy mecz" title="Dodaj nowy mecz">+</button></div>
-  <p class="mut">Jedna osoba z ławki klika po każdej akcji. Strona sama pilnuje obrotów i zapisuje, w którym ustawieniu padł punkt.</p>
   <div id="mbody"></div>
 </section>
 
@@ -68,13 +67,11 @@
 
 <section class="view band wrap" id="v-kalendarz" hidden>
   <div class="vhead"><h2>Kalendarz i obecność</h2><button class="plus" id="plusc" data-act="newe" aria-label="Dodaj wydarzenie" title="Dodaj wydarzenie">+</button></div>
-  <p class="mut">Treningi, mecze i etapy WOMY. Wybierz u góry, kim jesteś, i zaznacz, czy będziesz.</p>
   <div id="cbody"></div>
 </section>
 
 <section class="view band wrap" id="v-rywale" hidden>
   <div class="vhead"><h2>Rywale</h2><button class="plus" id="plusr" data-act="newr" aria-label="Dodaj rywala" title="Dodaj rywala">+</button></div>
-  <p class="mut">Co wiecie o drużynach, z którymi gracie lub które oglądaliście. Zapisuje się po wyjściu z pola.</p>
   <div id="rbody"></div>
 </section>
 

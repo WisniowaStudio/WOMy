@@ -111,6 +111,7 @@ a.lnk{display:inline-flex;align-items:center;text-decoration:none;color:var(--in
 .log li{overflow-wrap:anywhere}
 .list>li>span{min-width:0}
 /* statystyki */
+#sbody>h2{margin-bottom:14px}
 .figs{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:640px){.figs{gap:8px}.fg{padding:10px}.fg b{font-size:clamp(24px,7vw,32px)}.fg span{font-size:12.5px;line-height:1.3;display:block}}
 .pcards{display:none;gap:10px;margin-top:10px}
