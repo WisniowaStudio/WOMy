@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Centrum drużyny siatkówki</title>
-<meta name="description" content="Centrum szkolnej drużyny siatkówki: interaktywne ustawienia R1–R6 (5-1 z libero), zapis meczu na żywo ze statystykami według rotacji, kalendarz z obecnością, notatki o rywalach i lista rzeczy przed turniejem.">
+<meta name="description" content="Centrum szkolnej drużyny siatkówki: interaktywne ustawienia R1–R6 (5-1 z libero) ze strzałkami i animacją akcji, zapis meczów, statystyki drużyny i zawodników, kalendarz z obecnością, notatki o rywalach i skład.">
 <meta name="theme-color" content="#123b73">
 <meta property="og:title" content="Centrum drużyny siatkówki">
-<meta property="og:description" content="Ustawienia R1–R6, mecz na żywo, statystyki, kalendarz i przygotowanie do WOMY.">
+<meta property="og:description" content="Ustawienia R1–R6, mecze, statystyki zawodników, kalendarz i rywale. Cel: WOMY Warszawa.">
 <meta property="og:image" content="docs/screenshot.png">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -26,7 +26,7 @@
   <div class="stat" id="stat">Łączenie z danymi drużyny…</div>
 </header>
 <nav class="tabs scroll" id="tabs" aria-label="Sekcje">
-  <a href="#ustawienia">Ustawienia R1–R6</a><a href="#mecz">Mecze</a><a href="#statystyki">Statystyki</a><a href="#kalendarz">Kalendarz</a><a href="#rywale">Rywale</a><a href="#przygotowanie">Przygotowanie</a><a href="#sklad">Skład</a>
+  <a href="#ustawienia">Ustawienia R1–R6</a><a href="#mecz">Mecze</a><a href="#statystyki">Statystyki</a><a href="#kalendarz">Kalendarz</a><a href="#rywale">Rywale</a><a href="#sklad">Skład</a>
 </nav>
 
 <main id="main">
@@ -77,11 +77,6 @@
   <h2>Rywale</h2>
   <p class="mut">Co wiecie o drużynach, z którymi gracie lub które oglądaliście. Zapisuje się po wyjściu z pola.</p>
   <div id="rbody"></div>
-</section>
-
-<section class="view band wrap" id="v-przygotowanie" hidden>
-  <h2>Przygotowanie</h2>
-  <div id="pbody"></div>
 </section>
 
 <section class="view band wrap" id="v-sklad" hidden>

@@ -314,19 +314,6 @@ function rRivals(){
    ${RF.map(([f,t])=>`<label>${t}<textarea data-col="rivals" data-id="${esc(r.id)}" data-f="${f}" placeholder="${f==='plan'?'np. zagrywać na nr 7, blok na lewym skrzydle':''}">${esc(r[f])}</textarea></label>`).join('')}</article>`).join('')}</div>`:'<p class="mut">Dodaj pierwszą drużynę, z którą gracie na WOMY.</p>'}`;
 }
 
-/* ---------- przygotowanie ---------- */
-const DEF=['Legitymacja szkolna','Zgody i dokumenty zgłoszeniowe','Koszulka meczowa z numerem','Spodenki i skarpety','Buty halowe','Nakolanniki','Woda i przekąska','Bluza na rozgrzewkę','Taśma i plastry'].map((t,i)=>({id:'d'+i,t}));
-const items=()=>Array.isArray(S.cfg.checklist?.items)?S.cfg.checklist.items:DEF;
-function rPrep(){
-  const it=items(),mine=S.checks[ME]?.done||{},pp=[...S.players].sort(sortP);
-  $('#pbody').innerHTML=`<div class="g2"><div><h3>Moja lista przed meczem</h3>
-    ${ME?it.map(x=>`<label class="ck"><input type="checkbox" data-chk="${esc(x.id)}"${mine[x.id]?' checked':''}><span>${esc(x.t)}</span><button type="button" class="x" data-act="rmitem" data-id="${esc(x.id)}">Usuń</button></label>`).join(''):'<p class="mut">Wybierz u góry, kim jesteś, żeby odhaczać swoją listę.</p>'}
-    <form class="form" id="ckf"><label>Dodaj rzecz do listy (dla wszystkich)<input name="t" required></label><button>Dodaj</button></form></div>
-    <div><h3>Gotowość drużyny</h3>${pp.length?pp.map(p=>{const d=S.checks[p.id]?.done||{},n=it.filter(x=>d[x.id]).length;return bar(esc(p.name),pct(n,it.length),n+'/'+it.length,n===it.length?'so':'br')}).join(''):'<p class="mut">Dodaj zawodników w zakładce Skład.</p>'}
-    <p class="mut" style="font-size:14px;margin-top:10px">Wyczyść swoją listę po turnieju, żeby przed kolejnym zacząć od zera. <button class="x" data-act="ckclear">Wyczyść moją listę</button></p></div></div>
-    <div class="g2"><label>Cel tygodnia na treningu<textarea data-col="cfg" data-id="plan" data-f="goal" placeholder="np. przyjęcie zagrywki float w R4">${esc(S.cfg.plan?.goal)}</textarea></label>
-    <label>Ćwiczenia i notatki trenera<textarea data-col="cfg" data-id="plan" data-f="notes" style="min-height:140px">${esc(S.cfg.plan?.notes)}</textarea></label></div>`;
-}
 
 /* ---------- skład ---------- */
 const POS=['Rozgrywający','Atakujący','Przyjmujący','Środkowy','Libero','Uniwersalny'];
@@ -354,7 +341,7 @@ function rHeader(){
   else $('#next').innerHTML='<span class="big">—</span><span>Dodaj mecze w kalendarzu</span>';
   const ms=$('#me');if(document.activeElement!==ms){ms.innerHTML='<option value="">— wybierz —</option>'+[...S.players].sort(sortP).map(p=>`<option value="${esc(p.id)}">${esc((p.num?'#'+p.num+' ':'')+p.name)}</option>`).join('')+'<option value="trener">Trener</option>';ms.value=ME;if(ms.value!==ME)ms.value=''}
 }
-const VIEWS={ustawienia:rCourt,mecz:rMatch,statystyki:rStats,kalendarz:rCal,rywale:rRivals,przygotowanie:rPrep,sklad:rSquad};
+const VIEWS={ustawienia:rCourt,mecz:rMatch,statystyki:rStats,kalendarz:rCal,rywale:rRivals,sklad:rSquad};
 let view='ustawienia',pend=false;
 const render=()=>VIEWS[view]();
 function go(){const h=location.hash.slice(1);view=VIEWS[h]?h:'ustawienia';
@@ -411,8 +398,6 @@ const ACT={
   resume:b=>{AM=b.dataset.id;LS.set('am',AM);rMatch()},
   stview:b=>{STSEL=b.dataset.id;location.hash='statystyki'},
   att:b=>{if(!ME)return toast('Najpierw wybierz u góry, kim jesteś.');upd('events',b.dataset.id,{att:{[ME]:b.dataset.v}})},
-  rmitem:b=>{put('cfg','checklist',{items:items().filter(x=>x.id!==b.dataset.id)})},
-  ckclear:()=>{if(ME)put('checks',ME,{done:{}})},
   export:()=>{try{const blob=new Blob([JSON.stringify(snapshot(),null,1)],{type:'application/json'}),a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download='druzyna-'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){toast('Pobieranie zablokowane. Użyj przycisku Kopiuj dane.')}},
   copyjson:async()=>{try{await navigator.clipboard.writeText(JSON.stringify(snapshot()));toast('Skopiowano dane do schowka.')}catch(e){toast('Nie udało się skopiować.')}},
@@ -426,7 +411,6 @@ const FORMS={
   nsf:f=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.sets.push({r0:+f.get('r0'),s0:+f.get('s0'),ra:[]});Q='';saveMatch(M)},
   evf:f=>{put('events',uid(),{type:f.get('type'),title:f.get('title').trim(),date:f.get('date'),time:f.get('time')||'',place:f.get('place').trim(),note:f.get('note').trim(),att:{}})},
   rvf:f=>{put('rivals',uid(),{name:f.get('name').trim(),serve:'',recv:'',att:'',plan:''})},
-  ckf:f=>{put('cfg','checklist',{items:[...items(),{id:uid(),t:f.get('t').trim()}]})},
   pf:f=>{put('players',uid(),{num:f.get('num').trim(),name:f.get('name').trim(),pos:f.get('pos')})}
 };
 main.addEventListener('toggle',e=>{if(e.target.id==='moreps')MOREPS=e.target.open},true);
@@ -434,7 +418,6 @@ main.addEventListener('submit',e=>{e.preventDefault();const fn=FORMS[e.target.id
 main.addEventListener('change',e=>{const t=e.target;
   if(t.id==='stsel'){STSEL=t.value;rStats();return}
   if(t.id==='impfile'){const f=t.files&&t.files[0];if(!f)return;if(f.size>5e6)return toast('Plik jest za duży.');f.text().then(x=>{let o;try{o=JSON.parse(x)}catch(e){return toast('Nie da się odczytać pliku.')}importData(o)});t.value='';return}
-  if(t.dataset.chk){if(!ME)return;const d={...(S.checks[ME]?.done||{}),[t.dataset.chk]:t.checked};put('checks',ME,{done:d});return}
   if(t.dataset.lineup){const c=plain(S.cfg.lineup);c[t.dataset.lineup]=t.value;put('cfg','lineup',c);return}
   if(t.dataset.f&&t.dataset.col){const c=plain(getDoc(t.dataset.col,t.dataset.id));c[t.dataset.f]=t.value;put(t.dataset.col,t.dataset.id,c)}});
 $('#me').addEventListener('change',e=>{ME=e.target.value;LS.set('me',ME);render()});

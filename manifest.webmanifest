@@ -1,7 +1,7 @@
 {
   "name": "Centrum drużyny siatkówki",
   "short_name": "Drużyna",
-  "description": "Ustawienia R1–R6, mecz na żywo, statystyki, kalendarz i przygotowanie do WOMY.",
+  "description": "Ustawienia R1–R6, mecze, statystyki zawodników, kalendarz i rywale. Cel: WOMY Warszawa.",
   "lang": "pl",
   "start_url": "./",
   "scope": "./",

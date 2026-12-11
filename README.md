@@ -15,7 +15,6 @@ Strona dla szkolnej drużyny siatkarskiej, która przygotowuje się do **WOMY �
 | **Statystyki** | Side-out i break w każdym ustawieniu, bilans punktów, skuteczność po danej jakości przyjęcia, skąd biorą się punkty. Strona od razu pokazuje najsłabsze ustawienie. |
 | **Kalendarz** | Treningi, mecze i etapy WOMY. Każdy zaznacza „będę” albo „nie będę”, a u góry strony widać odliczanie do najbliższego meczu. |
 | **Rywale** | Notatki o drużynach: zagrywka, przyjęcie, atak i wasz plan na nich. |
-| **Przygotowanie** | Lista rzeczy do spakowania dla każdego (legitymacja, zgody, strój…) i gotowość całej drużyny, a do tego cel tygodnia i notatki trenera. |
 | **Skład** | Zawodnicy, numery, pozycje i ustawienie wyjściowe. Tu jest też kopia zapasowa danych. |
 
 ## Gdzie są dane
