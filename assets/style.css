@@ -36,7 +36,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:500}
 .cwrap{position:relative}.lockbtn{position:absolute;top:4px;right:4px;width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center;background:none;border:0;border-radius:50%;color:#fff;opacity:.45;transition:opacity .2s}.lockbtn:hover,.lockbtn:focus-visible{opacity:.9}.lockbtn[aria-pressed=false]{color:var(--ball);opacity:.85}
 #arrows{transition:opacity .4s}#arrows path{fill:none;stroke-width:2.6;stroke-linecap:round}#arrows .ad{stroke:#0f1c2e;opacity:.75}#arrows .as{stroke:#d7192d}#arrows .bk{stroke-dasharray:5 4}
 .tok.bad circle{stroke:#ff2d2d;stroke-width:4}.legal{margin-top:10px;padding:10px 14px;border-radius:10px;font-size:15px}.legal.ok{background:light-dark(#e6f5ec,#123526);color:var(--good)}.legal.no{background:light-dark(#fdeaea,#3a1616);color:var(--bad)}
-.tok{transition:transform .7s cubic-bezier(.3,.7,.2,1),opacity .45s}#court.slow .tok{transition:transform 2s cubic-bezier(.45,.05,.3,1),opacity 1s}.tok circle{stroke:#fff;stroke-width:2.5}
+.tok{transition:transform .7s cubic-bezier(.3,.7,.2,1),opacity .45s}#phase.on{fill:#ffd23f;font-size:13px;font-weight:700}#court.slow .tok{transition:transform 2s cubic-bezier(.45,.05,.3,1),opacity 1s}.tok circle{stroke:#fff;stroke-width:2.5}
 .tok .t1{font:700 17px "Barlow Condensed";fill:#fff;text-anchor:middle}
 .r-s circle{fill:var(--ball)}.r-s .t1{fill:#0f1c2e}.r-a circle{fill:#c2185b}.r-p circle{fill:#1a4f96}.r-m circle{fill:#0f1c2e}.r-l circle{fill:#24a866}
 .drag .tok{cursor:grab}.zn text{font:700 30px "Barlow Condensed";fill:rgb(255 255 255/.32);text-anchor:middle;transition:opacity .4s}
