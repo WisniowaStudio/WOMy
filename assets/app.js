@@ -185,7 +185,7 @@ const AUTO={'rec:neg':[0,'Złe przyjęcie'],'blk:pkt':[1,'Blok'],'att:+':[1,'Ata
 const psLabel=x=>{const g=PS[x.k];return g?g[0]+' '+((g[1].find(v=>v[0]===x.v)||[])[1]||''):''};
 const pName=id=>{const p=pl(id);return p?(String(p.num??'').trim()?'#'+String(p.num).trim()+' ':'')+p.name:'Usunięty zawodnik'};
 const nextN=st=>1+Math.max(0,...(st.ra||[]).map(x=>x.n||0),...(st.ps||[]).map(x=>x.n||0));
-let SELP='',PEND=null,QREC='',MOREPS=false;
+let SELP='',PEND=null,QREC='',MOREPS=false,NEWM=false;
 function quick(t,sv){
   const G=layout(t.rot,t.srv?'zagrywka':'gra'),fr=G.fr,pid=s=>slotP(s)?.id||'',nm=s=>slotP(s)?pName(slotP(s).id):RN[s];
   let first;
@@ -210,12 +210,16 @@ function record({p,k,v,w,y}){const m=curMatch();if(!m)return;const M=plain(m);M.
   PEND=null;if(p&&k||w===0||w===1)saveMatch(M);else rMatch()}
 function rMatch(){
   const el=$('#mbody'),m=curMatch();
+  $('#plusm').hidden=!!m;$('#plusm').setAttribute('aria-expanded',NEWM);
   if(!m){
-    const ms=[...S.matches].sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,10);
-    el.innerHTML=`<form class="form" id="mf"><label>Rywal<input name="opp" required list="rvl" placeholder="np. SP 123"></label><datalist id="rvl">${S.rivals.map(r=>`<option value="${esc(r.name)}">`).join('')}</datalist>
+    const fin=[...S.matches].filter(x=>x.done).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.at||0)-(a.at||0)),open=S.matches.filter(x=>!x.done);
+    const won=x=>{let w=0,l=0;(x.sets||[]).forEach(s=>{const t=setState(s);if(t.us>t.them)w++;else if(t.them>t.us)l++});return[w,l]};
+    el.innerHTML=`${NEWM?`<form class="form" id="mf"><label>Rywal<input name="opp" required list="rvl" placeholder="np. SP 123"></label><datalist id="rvl">${S.rivals.map(r=>`<option value="${esc(r.name)}">`).join('')}</datalist>
       <label>Data<input type="date" name="date" value="${today()}"></label><label>Zaczynamy w<select name="r0">${rotOpts(1)}</select></label>
-      <label>Pierwsza zagrywka<select name="s0"><option value="0">Rywal (przyjmujemy)</option><option value="1">My</option></select></label><button>Zacznij mecz</button></form>
-      <h3 style="margin-top:20px">Ostatnie mecze</h3>${ms.length?`<ul class="list">${ms.map(x=>`<li><span><b>${esc(x.opp)}</b> <span class="mut">· ${esc(x.date)} · ${esc(setsLine(x))}</span></span><span>${x.done?`<button class="chip" data-act="stview" data-id="${esc(x.id)}">Statystyki</button>`:`<button class="chip" data-act="resume" data-id="${esc(x.id)}">Kontynuuj</button>`} <button class="x" data-act="del" data-col="matches" data-id="${esc(x.id)}">Usuń</button></span></li>`).join('')}</ul>`:'<p class="mut">Jeszcze nie ma zapisanych meczów.</p>'}`;
+      <label>Pierwsza zagrywka<select name="s0"><option value="0">Rywal (przyjmujemy)</option><option value="1">My</option></select></label><button>Zacznij mecz</button><button type="button" class="x" data-act="newm">Anuluj</button></form>`:''}
+      ${open.length?`<div class="tip" style="margin:14px 0">${open.map(x=>`Mecz w trakcie: <b>${esc(x.opp)}</b> <span class="mut">(${esc(x.date)})</span> <button class="chip" data-act="resume" data-id="${esc(x.id)}">Kontynuuj</button> <button class="x" data-act="del" data-col="matches" data-id="${esc(x.id)}">Usuń</button>`).join('<br>')}</div>`:''}
+      ${fin.length?`<ul class="list">${fin.map(x=>{const [w,l]=won(x);return`<li><span style="display:flex;gap:12px;align-items:center"><span class="mres ${w>l?'w':w<l?'l':'d'}">${w}:${l}</span><span><b>${esc(x.opp)}</b><br><span class="mut">${esc(x.date)} · ${esc(setsLine(x))}</span></span></span><span><button class="chip" data-act="stview" data-id="${esc(x.id)}">Statystyki</button> <button class="x" data-act="del" data-col="matches" data-id="${esc(x.id)}">Usuń</button></span></li>`}).join('')}</ul>`:`<p class="mut" style="margin-top:14px">Nie ma jeszcze zakończonych meczów. Kliknij <b>+</b> w prawym górnym rogu, żeby zacząć nowy.</p>`}`;
+    if(NEWM)setTimeout(()=>el.querySelector('#mf input[name=opp]')?.focus(),0);
     return}
   const st=m.sets[m.sets.length-1],t=setState(st),z=zones(t.rot),sv=Object.keys(z).find(s=>z[s]===1),last=(st.ra||[]).at(-1);
   const prev=m.sets.slice(0,-1).map(s=>{const x=setState(s);return x.us+':'+x.them}).join(', ');
@@ -380,6 +384,7 @@ const ACT={
     PEND=PEND&&PEND.y===d.y?null:{w,k:d.k,v:d.v,y:d.y};rMatch()},
   qp:b=>{if(!PEND)return;const P=PEND;record({p:b.dataset.p,k:b.dataset.p?P.k:'',v:P.v,w:P.w,y:P.w===null?'':P.y})},
   qcancel:()=>{PEND=null;rMatch()},
+  newm:()=>{NEWM=!NEWM;rMatch()},
   selp:b=>{SELP=SELP===b.dataset.p?'':b.dataset.p;rMatch()},
   ps:b=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;const st=M.sets[M.sets.length-1];st.ra=st.ra||[];st.ps=st.ps||[];
     const n=nextN(st),k=b.dataset.k,v=b.dataset.v;st.ps.push({p:b.dataset.p,k,v,n});
@@ -405,7 +410,7 @@ main.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)r
   if((b.dataset.act==='del'||b.dataset.confirm)&&!b.dataset.armed){e.preventDefault();b.dataset.armed=1;const o=b.textContent;b.textContent=b.dataset.confirm||'Na pewno?';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=o}},3000);return}
   ACT[b.dataset.act]?.(b,e)});
 const FORMS={
-  mf:f=>{const id=uid(),M={opp:f.get('opp').trim(),date:f.get('date')||today(),at:Date.now(),done:false,sets:[{r0:+f.get('r0'),s0:+f.get('s0'),ra:[]}]};AM=id;LS.set('am',id);put('matches',id,M)},
+  mf:f=>{NEWM=false;const id=uid(),M={opp:f.get('opp').trim(),date:f.get('date')||today(),at:Date.now(),done:false,sets:[{r0:+f.get('r0'),s0:+f.get('s0'),ra:[]}]};AM=id;LS.set('am',id);put('matches',id,M)},
   nsf:f=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.sets.push({r0:+f.get('r0'),s0:+f.get('s0'),ra:[]});Q='';saveMatch(M)},
   evf:f=>{put('events',uid(),{type:f.get('type'),title:f.get('title').trim(),date:f.get('date'),time:f.get('time')||'',place:f.get('place').trim(),note:f.get('note').trim(),att:{}})},
   rvf:f=>{put('rivals',uid(),{name:f.get('name').trim(),serve:'',recv:'',att:'',plan:''})},
