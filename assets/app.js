@@ -71,31 +71,56 @@ function layout(r,mode){
     if(mode==='zagrywka'){act.forEach(s=>{if(fr(s))P[s][1]=.1});const sv=act.find(s=>z[s]===1);P[sv]=[.86,1.1]}}
   else if(mode==='przyjecie'){
     const rc=act.filter(s=>RC[s]==='p'||RC[s]==='l').sort((a,b)=>ZX[z[a]]-ZX[z[b]]||(fr(b)-fr(a)));
-    rc.forEach((s,i)=>P[s]=[[.2,.5,.8][i],fr(s)?.6:.68]);
+    rc.forEach((s,i)=>P[s]=[[.18,.5,.82][i],fr(s)?.62:.7]);
+    const pair={4:5,3:6,2:1,5:4,6:3,1:2},at=n=>act.find(s=>z[s]===n);
     act.filter(s=>!rc.includes(s)).forEach(s=>{
-      if(fr(s))P[s]=[ZX[z[s]],.07];
-      else if(s==='S')P[s]=({1:[.9,.42],6:[.62,.4],5:[.36,.4]})[z[s]];
-      else P[s]=[ZX[z[s]],.92]});
+      if(fr(s)){P[s]=[ZX[z[s]],.07];return}
+      const c=at(pair[z[s]]),cr=c&&rc.includes(c);
+      if(s==='S')P[s]=[({1:.9,6:.6,5:.32})[z[s]],cr?.86:.36];
+      else P[s]=[ZX[z[s]],.9]});
     const sv=S.cfg.receive?.['R'+r];
     if(sv)act.forEach(s=>{const p=sv[s];if(Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))P[s]=[p[0],p[1]]});
+    else repair(P,z,act,new Set(rc));
   }else act.forEach(s=>{const t=RC[s];
     P[s]=fr(s)?(t==='p'?[.17,.12]:t==='m'?[.5,.1]:[.83,.12]):(t==='l'||t==='m'?[.17,.8]:t==='p'?[.5,.88]:[.83,.8])});
   return{z,P,act,bm,useL,fr};
 }
+const PAIRS=[[4,5],[3,6],[2,1]],ROWS=[[4,3,2],[5,6,1]];
+function faults(P,z,act){const at=n=>act.find(s=>z[s]===n),v=[];
+  PAIRS.forEach(([f,b])=>{const A=at(f),B=at(b);if(A&&B&&P[A]&&P[B]&&!(P[A][1]<P[B][1]))v.push([A,B,'y'])});
+  ROWS.forEach(row=>{for(let i=0;i<2;i++){const A=at(row[i]),B=at(row[i+1]);if(A&&B&&P[A]&&P[B]&&!(P[A][0]<P[B][0]))v.push([A,B,'x'])}});
+  return v}
+function repair(P,z,act,fixed){const at=n=>act.find(s=>z[s]===n),G=.08,D=.15;
+  for(let it=0;it<80;it++){let ok=true;
+    const fix=(A,B,ax)=>{const d=P[A][ax]+G-P[B][ax];if(d<=0)return;ok=false;const fa=fixed.has(A),fb=fixed.has(B),k=fa&&!fb?0:fb&&!fa?1:.5;P[A][ax]-=d*k;P[B][ax]+=d*(1-k)};
+    PAIRS.forEach(([f,b])=>{const A=at(f),B=at(b);if(A&&B)fix(A,B,1)});
+    ROWS.forEach(row=>{for(let i=0;i<2;i++){const A=at(row[i]),B=at(row[i+1]);if(A&&B)fix(A,B,0)}});
+    for(const a of act)for(const b of act){if(a>=b)continue;const dx=P[b][0]-P[a][0],dy=P[b][1]-P[a][1],d=Math.hypot(dx,dy);
+      if(d<D){ok=false;const m=fixed.has(a)&&!fixed.has(b)?b:a,o=m===a?b:a,sy=P[m][1]>=P[o][1]?1:-1;P[m][1]+=sy*(D-d)*.6;P[m][0]+=(P[m][0]>=P[o][0]?1:-1)*(D-d)*.4}}
+    act.forEach(s=>{P[s][0]=Math.min(.94,Math.max(.06,P[s][0]));P[s][1]=Math.min(.95,Math.max(.05,P[s][1]))});
+    if(ok)break}}
+const locked=()=>S.cfg.courtlock?.locked!==false;
 const CR={r:1,mode:'strefy'};
 const cx=x=>15+x*270,cy=y=>40+y*270;
 $('#zn').innerHTML=[1,2,3,4,5,6].map(z=>`<text x="${cx(ZX[z])}" y="${cy(ZY[z])+10}">${z}</text>`).join('');
-$('#toks').innerHTML=SL.map(s=>`<g class="tok r-${RC[s]}" id="tok-${s}" data-s="${s}" style="transform:translate(150px,175px);opacity:0"><circle r="17"/><text class="t1" dy="5"></text><text class="t2" y="31"></text></g>`).join('');
+$('#toks').innerHTML=SL.map(s=>`<g class="tok r-${RC[s]}" id="tok-${s}" data-s="${s}" style="transform:translate(150px,175px);opacity:0"><circle r="19"/><text class="t1" dy="6"></text></g>`).join('');
 let LAY=null;
 function drawCourt(){
   const L=LAY=layout(CR.r,CR.mode);
   SL.forEach(s=>{const g=$('#tok-'+s);let p=L.P[s],o=1;
     if(!p){o=0;p=s==='L'?L.P[L.bm]:s===L.bm?L.P.L:null}
     if(p)g.style.transform=`translate(${cx(p[0]).toFixed(1)}px,${cy(p[1]).toFixed(1)}px)`;
-    g.style.opacity=o;g.querySelector('.t1').textContent=slotTag(s);g.querySelector('.t2').textContent=slotP(s)?.name||RN[s].split(' ')[0]});
+    g.style.opacity=o;g.querySelector('.t1').textContent=slotTag(s);g.setAttribute('aria-label',slotName(s))});
+  const bad=new Set();if(CR.mode==='przyjecie'||CR.mode==='strefy')faults(L.P,L.z,L.act).forEach(([a,b])=>{bad.add(a);bad.add(b)});L.bad=bad;
+  SL.forEach(s=>$('#tok-'+s).classList.toggle('bad',bad.has(s)));
   $('#zn').style.opacity=CR.mode==='strefy'||CR.mode==='zagrywka'?1:0;
-  $('#court').classList.toggle('drag',CR.mode==='przyjecie');
+  const lk=locked(),lb=$('#lockbtn');lb.setAttribute('aria-pressed',lk);
+  lb.innerHTML=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="${lk?'M8 11V7a4 4 0 0 1 8 0v4':'M8 11V7a4 4 0 0 1 7.6-1.8'}"/></svg>${lk?'Zablokowane':'Odblokowane'}`;
+  $('#court').classList.toggle('drag',CR.mode==='przyjecie'&&!lk);
 }
+function legalBox(){const v=faults(LAY.P,LAY.z,LAY.act);
+  if(!v.length)return'<div class="legal ok">Ustawienie zgodne z przepisami: nikt nie stoi przed swoją parą ani nie zamienił się stronami.</div>';
+  return`<div class="legal no"><b>Błąd ustawienia</b> (zaznaczone na czerwono):<br>${v.map(([a,b,k])=>k==='y'?`${esc(slotName(a))} (strefa ${LAY.z[a]}) musi stać bliżej siatki niż ${esc(slotName(b))} (strefa ${LAY.z[b]}).`:`${esc(slotName(a))} (strefa ${LAY.z[a]}) musi stać bardziej w lewo niż ${esc(slotName(b))} (strefa ${LAY.z[b]}).`).join('<br>')}</div>`}
 function rCourt(){
   $('#rots').innerHTML=GAME.map(r=>`<button class="chip" data-act="rot" data-r="${r}" aria-pressed="${CR.r===r}">R${r}</button>`).join('');
   $('#modes').innerHTML=MODES.map(([k,t])=>`<button class="chip" data-act="mode" data-m="${k}" aria-pressed="${CR.mode===k}">${t}</button>`).join('');
@@ -104,23 +129,24 @@ function rCourt(){
   const srv=Object.keys(z).find(s=>z[s]===1&&s!=='L');
   const sFront=fr('S'),saved=!!S.cfg.receive?.['R'+r];
   const tips={strefy:'Tak musicie stać w chwili zagrywki. Zasada: każdy z przodu stoi bliżej siatki niż jego „para” z tyłu (4–5, 3–6, 2–1), a w rzędzie zachowujecie kolejność lewo–prawo.',
-    przyjecie:`Przyjmują: ${esc(slotName('OH1'))}, ${esc(slotName('OH2'))} i libero. ${sFront?'Rozgrywający jest z przodu i czeka przy siatce.':'Rozgrywający wybiega z tyłu do siatki.'} <b>Przeciągnij żetony</b>, żeby ustawić wasz wariant przyjęcia. ${DB?'Zapisze się dla całej drużyny.':'Zapisze się na tym urządzeniu.'}${saved?` <button class="x" data-act="rreset">Przywróć domyślne</button>`:''}`,
+    przyjecie:`Przyjmują: ${esc(slotName('OH1'))}, ${esc(slotName('OH2'))} i libero. ${sFront?'Rozgrywający jest z przodu i czeka przy siatce.':'Rozgrywający wybiega z tyłu do siatki.'} ${locked()?'Pozycje są <b>zablokowane</b>. Kliknij kłódkę na boisku, żeby je przesuwać.':'<b>Przeciągnij żetony</b>, żeby ustawić wasz wariant przyjęcia. Potem zablokuj kłódką.'} ${saved?` <button class="x" data-act="rreset">Przywróć domyślne</button>`:''}`,
     zagrywka:`Zagrywa: <b>${esc(slotName(srv))}</b>. Libero nie zagrywa za środkowego, chyba że wasz regulamin na to pozwala. Po uderzeniu piłki wszyscy przechodzą na swoje pozycje.`,
     gra:'Pozycje po przejściu: z przodu przyjmujący na lewym skrzydle, środkowy w środku, rozgrywający lub atakujący po prawej. Z tyłu libero na 5, przyjmujący na 6, rozgrywający lub atakujący na 1.'};
   $('#rinfo').innerHTML=`<h3>R${r} · rozgrywający w strefie ${r}</h3>
     <div class="rows"><span class="mut">Przód 4–3–2</span><b>${byZ([4,3,2])}</b><span class="mut">Tył 5–6–1</span><b>${byZ([5,6,1])}</b><span class="mut">Zagrywa</span><b>${esc(slotName(srv))}</b><span class="mut">Atakujący z przodu</span><b>${sFront?'2 (rozgrywający z przodu, trudniejsze ustawienie)':'3 (rozgrywający z tyłu)'}</b></div>
-    <div class="tip">${tips[CR.mode]}</div>
+    <div class="tip">${tips[CR.mode]}</div>${CR.mode==='przyjecie'||CR.mode==='strefy'?legalBox():''}
     <p class="mut" style="margin-top:10px;font-size:14px">Kolejność w meczu: R1 → R6 → R5 → R4 → R3 → R2. Nazwiska przypiszesz w zakładce Skład.</p>`;
 }
 /* przeciąganie w trybie przyjęcia */
 {const svg=$('#court');let dg=null;
-  const loc=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const l=p.matrixTransform(svg.getScreenCTM().inverse());return[Math.min(1.1,Math.max(-.04,(l.x-15)/270)),Math.min(1.15,Math.max(-.02,(l.y-40)/270))]};
+  const loc=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const l=p.matrixTransform(svg.getScreenCTM().inverse());return[Math.min(1.1,Math.max(-.04,(l.x-15)/270)),Math.min(1.15,Math.max(.03,(l.y-40)/270))]};
   svg.addEventListener('pointerdown',e=>{const g=e.target.closest('.tok');if(!g||CR.mode!=='przyjecie'||!LAY.P[g.dataset.s])return;
+    if(locked()){toast('Pozycje są zablokowane. Kliknij kłódkę, żeby je przesuwać.');return}
     dg={s:g.dataset.s,g,p:null};g.style.transition='none';svg.setPointerCapture(e.pointerId);e.preventDefault()});
   svg.addEventListener('pointermove',e=>{if(!dg)return;dg.p=loc(e);dg.g.style.transform=`translate(${cx(dg.p[0])}px,${cy(dg.p[1])}px)`});
   const end=()=>{if(!dg)return;const {s,g,p}=dg;dg=null;g.style.transition='';if(!p)return;
     const cur=plain(S.cfg.receive),k='R'+CR.r,row={};LAY.act.forEach(x=>row[x]=LAY.P[x].map(v=>+v.toFixed(3)));
-    row[s]=p.map(v=>+v.toFixed(3));cur[k]=row;S.cfg.receive={...cur,id:'receive'};put('cfg','receive',cur)};
+    row[s]=p.map(v=>+v.toFixed(3));cur[k]=row;S.cfg.receive={...cur,id:'receive'};put('cfg','receive',cur);rCourt()};
   svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
 }
 
@@ -267,6 +293,7 @@ const ACT={
   mode:b=>{CR.mode=b.dataset.m;rCourt()},
   rotnext:()=>{CR.r=nextRot(CR.r);rCourt()},
   play:()=>{CR.mode='przyjecie';rCourt();setTimeout(()=>{CR.mode='gra';rCourt()},1100)},
+  lock:()=>{const v=!locked();S.cfg.courtlock={locked:v,id:'courtlock'};drawCourt();rCourt();put('cfg','courtlock',{locked:v})},
   rreset:()=>{const c=plain(S.cfg.receive);delete c['R'+CR.r];put('cfg','receive',c)},
   showrot:b=>{CR.r=+b.dataset.r;CR.mode='przyjecie'},
   q:b=>{Q=Q===b.dataset.q?'':b.dataset.q;rMatch()},
