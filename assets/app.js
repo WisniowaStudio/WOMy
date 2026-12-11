@@ -55,7 +55,7 @@ const ORD={A:['S','OH1','MB1','OPP','OH2','MB2'],B:['S','MB1','OH1','OPP','MB2',
 const ZX={1:.83,2:.83,3:.5,4:.17,5:.17,6:.5},ZY={1:.8,2:.16,3:.16,4:.16,5:.8,6:.8};
 const GAME=[1,6,5,4,3,2],nextRot=z=>z===1?6:z-1;
 const MODES=[['strefy','Strefy (formalnie)'],['przyjecie','Przyjęcie zagrywki'],['zagrywka','Nasza zagrywka'],['gra','Gra po przejściu']];
-const order=()=>ORD[S.cfg.lineup?.order==='B'?'B':'A'];
+const order=()=>ORD.A;
 function zones(r){const k=(7-r)%6,m={};order().forEach((s,i)=>m[s]=((i-k)%6+6)%6+1);return m}
 const pl=id=>S.players.find(p=>p.id===id);
 const slotP=s=>pl(S.cfg.lineup?.[s]);
@@ -79,7 +79,7 @@ function layout(r,mode){
     if(mode==='zagrywka'){act.forEach(s=>{if(fr(s))P[s][1]=.1});const sv=act.find(s=>z[s]===1);P[sv]=[.86,1.1]}}
   else if(mode==='przyjecie'){
     const rc=act.filter(s=>RC[s]==='p'||RC[s]==='l').sort((a,b)=>ZX[z[a]]-ZX[z[b]]||(fr(b)-fr(a)));
-    const pre=S.cfg.lineup?.order!=='B'?RCV_A[r]:null;
+    const pre=RCV_A[r];
     if(pre)act.forEach(s=>P[s]=[...pre[s]]);
     else{rc.forEach((s,i)=>P[s]=[[.2,.5,.8][i],fr(s)?.58:.66]);
     const pair={4:5,3:6,2:1,5:4,6:3,1:2},at=n=>act.find(s=>z[s]===n);
@@ -319,15 +319,14 @@ function rRivals(){
 const POS=['Rozgrywający','Atakujący','Przyjmujący','Środkowy','Libero','Uniwersalny'];
 const sortP=(a,b)=>(parseInt(a.num)||999)-(parseInt(b.num)||999)||String(a.name).localeCompare(String(b.name),'pl');
 function rSquad(){
-  const pp=[...S.players].sort(sortP),lu=S.cfg.lineup||{},o=lu.order==='B'?'B':'A',z1={};ORD[o].forEach((s,i)=>z1[s]=i+1);
+  const pp=[...S.players].sort(sortP),lu=S.cfg.lineup||{};
   const popt=v=>'<option value="">— rola —</option>'+pp.map(p=>`<option value="${esc(p.id)}"${p.id===v?' selected':''}>${esc((p.num?'#'+p.num+' ':'')+p.name)}</option>`).join('');
   $('#kbody').innerHTML=`<label style="max-width:420px;margin-top:12px">Nazwa drużyny<input data-col="cfg" data-id="team" data-f="name" value="${esc(S.cfg.team?.name)}" placeholder="np. SP 12 Warszawa"></label>
    <div class="g2"><div><h3>Zawodnicy (${pp.length})</h3><ul class="list">${pp.map(p=>`<li style="flex-wrap:nowrap"><input style="width:64px;flex:none" data-col="players" data-id="${esc(p.id)}" data-f="num" value="${esc(p.num)}" aria-label="Numer"><input data-col="players" data-id="${esc(p.id)}" data-f="name" value="${esc(p.name)}" aria-label="Imię i nazwisko">
      <select style="width:auto" data-col="players" data-id="${esc(p.id)}" data-f="pos" aria-label="Pozycja">${POS.map(x=>`<option${x===p.pos?' selected':''}>${x}</option>`).join('')}</select><button class="x" data-act="del" data-col="players" data-id="${esc(p.id)}">Usuń</button></li>`).join('')||'<li class="mut">Jeszcze nikogo. Dodajcie skład poniżej.</li>'}</ul>
      <form class="form" id="pf"><label>Nr<input name="num" inputmode="numeric"></label><label>Imię i nazwisko<input name="name" required></label><label>Pozycja<select name="pos">${POS.map(x=>`<option>${x}</option>`).join('')}</select></label><button>Dodaj zawodnika</button></form></div>
-   <div><h3>Ustawienie wyjściowe (R1)</h3><p class="mut" style="font-size:14px">System 5-1 z libero. Przypisz osoby do ról, a boisko w zakładce Ustawienia pokaże ich nazwiska we wszystkich obrotach.</p>
-     <label>Kto stoi za rozgrywającym (strefa 2 w R1)<select data-lineup="order"><option value="A"${o==='A'?' selected':''}>Przyjmujący (najczęstsze)</option><option value="B"${o==='B'?' selected':''}>Środkowy</option></select></label>
-     ${SL.map(s=>`<label style="margin-top:8px">${RN[s]}${s!=='L'?` · strefa ${z1[s]} w R1`:''}<select data-lineup="${s}">${popt(lu[s])}</select></label>`).join('')}</div></div>
+   <div><h3>Ustawienie wyjściowe (R1)</h3><p class="mut" style="font-size:14px">System 5-1 z libero, za rozgrywającym zawsze stoi przyjmujący. Przypisz osoby do ról, a boisko w zakładce Ustawienia pokaże ich numery we wszystkich obrotach.</p>
+     ${SL.map(s=>`<label style="margin-top:8px">${RN[s]}<select data-lineup="${s}">${popt(lu[s])}</select></label>`).join('')}</div></div>
    <div class="backup"><h3>Kopia zapasowa i przenoszenie danych</h3>
      <p class="mut">Pobierz plik z całą drużyną (skład, kalendarz, mecze, rywale) i wyślij go innym, np. na grupie. Po wczytaniu pliku ich strona będzie miała te same dane. Wpisy o tych samych nazwach zostaną nadpisane.</p>
      <div class="seg"><button data-act="export">Pobierz kopię (.json)</button><button data-act="copyjson">Kopiuj dane</button><label class="filebtn">Wczytaj kopię<input type="file" accept=".json,application/json" id="impfile"></label></div></div>`;
