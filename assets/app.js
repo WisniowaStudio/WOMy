@@ -69,6 +69,7 @@ const RCV_A={1:{OPP:[.08,.627],MB1:[.36,.591],OH2:[.2,.786],L:[.5,.822],OH1:[.73
   3:{S:[.64,.413],MB2:[.94,.502],OH1:[.16,.68],L:[.43,.733],OH2:[.69,.706],OPP:[.5,.884]},
   2:{S:[.87,.413],MB1:[.08,.537],OH1:[.24,.689],OH2:[.53,.751],L:[.8,.769],OPP:[.375,.81]}};
 function layout(r,mode){
+  if(mode==='rozegranie'){const L=layout(r,'przyjecie');L.P.S=[.62,.05];return L}
   const z=zones(r),fr=s=>z[s]>=2&&z[s]<=4,P={};
   const bm=fr('MB1')?'MB2':'MB1';
   const useL=mode!=='strefy'&&!(mode==='zagrywka'&&z[bm]===1);
@@ -156,6 +157,7 @@ function rCourt(){
   const tips={strefy:'Tak musicie stać w chwili zagrywki. Zasada: każdy z przodu stoi bliżej siatki niż jego „para” z tyłu (4–5, 3–6, 2–1), a w rzędzie zachowujecie kolejność lewo–prawo.',
     przyjecie:`Przyjmują: ${esc(slotName('OH1'))}, ${esc(slotName('OH2'))} i libero. Strzałki pokazują, kto gdzie biegnie po przyjęciu: <b style="color:#d7192d">czerwona</b> to rozgrywający do rozegrania, czarne to atakujący na miejsca ataku, przerywane to atak z drugiej linii. ${sFront?'Rozgrywający jest z przodu i czeka przy siatce.':'Rozgrywający wybiega z tyłu do siatki.'} ${locked()?'Pozycje są <b>zablokowane</b>. Kliknij małą kłódkę w rogu boiska, żeby je przesuwać.':'<b>Przeciągnij żetony</b>, żeby ustawić wasz wariant przyjęcia. Potem zablokuj kłódką.'} ${saved?` <button class="x" data-act="rreset">Przywróć domyślne</button>`:''}`,
     zagrywka:`Zagrywa: <b>${esc(slotName(srv))}</b>. Libero nie zagrywa za środkowego, chyba że wasz regulamin na to pozwala. Po uderzeniu piłki wszyscy przechodzą na swoje pozycje.`,
+    rozegranie:'Najpierw rozgrywający wbiega do siatki na miejsce rozegrania. Reszta jeszcze stoi tak jak w przyjęciu.',
     atak:'Rozgrywający wchodzi do siatki i rozgrywa. Atakujący nabiegają do ataku: z przodu pod siatkę, z drugiej linii za linię 3 m. Libero asekuruje atak.',
     gra:'Pozycje po przejściu: z przodu przyjmujący na lewym skrzydle, środkowy w środku, rozgrywający lub atakujący po prawej. Z tyłu libero na 5, przyjmujący na 6, rozgrywający lub atakujący na 1.'};
   $('#rinfo').innerHTML=`<h3>R${r} · rozgrywający w strefie ${r}</h3>
@@ -378,9 +380,10 @@ const ACT={
   play:()=>{stopPlay();const c=$('#court'),ph=$('#phase');
     const step=(m,txt,slow)=>{c.classList.toggle('slow',slow);CR.mode=m;rCourt();ph.textContent=txt;ph.classList.add('on')};
     step('przyjecie','1. Przyjęcie zagrywki',false);
-    PLAYT=[setTimeout(()=>step('atak','2. Rozgrywający wchodzi, atakujący nabiegają',true),1800),
-      setTimeout(()=>step('gra','3. Powrót na swoje pozycje',true),1800+2000+1400),
-      setTimeout(stopPlay,1800+2000+1400+2000+1200)]},
+    PLAYT=[setTimeout(()=>step('rozegranie','2. Rozgrywający wbiega do siatki',true),1800),
+      setTimeout(()=>step('atak','3. Atakujący nabiegają do ataku',true),1800+2000+600),
+      setTimeout(()=>step('gra','4. Powrót na swoje pozycje',true),1800+2000+600+2000+1400),
+      setTimeout(stopPlay,1800+2000+600+2000+1400+2000+1200)]},
   lock:()=>{const v=!locked();S.cfg.courtlock={locked:v,id:'courtlock'};drawCourt();rCourt();put('cfg','courtlock',{locked:v})},
   rreset:()=>{const c=plain(S.cfg.receive);delete c['R'+CR.r];put('cfg','receive',c)},
   showrot:b=>{CR.r=+b.dataset.r;CR.mode='przyjecie'},
