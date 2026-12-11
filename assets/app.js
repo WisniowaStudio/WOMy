@@ -161,15 +161,15 @@ function rCourt(){
 }
 
 /* ---------- mecz na żywo ---------- */
-const QS=[['#','Idealne'],['+','Dobre'],['!','Słabe'],['-','Błąd']];
+const QS=[['-','Błąd'],['+','Pozytywne'],['#','Idealne']];
 const WHY_W=['Atak','Blok','As','Błąd rywala'],WHY_L=['Błąd zagrywki','Błąd ataku','Zablokowani','Złe przyjęcie','Atak rywala','Inny błąd'];
 function setState(st){let rot=st.r0,srv=!!st.s0,us=0,them=0;for(const x of st.ra||[]){if(x.w){us++;if(!srv){rot=nextRot(rot);srv=true}}else{them++;srv=false}}return{rot,srv,us,them}}
 const curMatch=()=>S.matches.find(m=>m.id===AM&&!m.done);
 const rotOpts=sel=>GAME.map(r=>`<option value="${r}"${r===sel?' selected':''}>R${r}</option>`).join('');
 const setsLine=m=>(m.sets||[]).map(s=>{const t=setState(s);return t.us+':'+t.them}).join(', ');
 function saveMatch(M){put('matches',M.id,plain(M))}
-const PS={rec:['Przyjęcie',[['neg','Negatywne'],['poz','Pozytywne'],['perf','Perfekcyjne']]],att:['Atak',[['+','+1'],['0','0'],['-','−1']]],blk:['Blok',[['pkt','Punktowy']]],srv:['Zagrywka',[['err','Błąd'],['poz','Pozytywna'],['as','As']]]};
-const AUTO={'blk:pkt':[1,'Blok'],'att:+':[1,'Atak'],'att:-':[0,'Błąd ataku'],'srv:as':[1,'As'],'srv:err':[0,'Błąd zagrywki']},RECQ={neg:'!',poz:'+',perf:'#'};
+const PS={rec:['Przyjęcie',[['neg','Błąd'],['poz','Pozytywne'],['perf','Idealne']]],att:['Atak',[['+','+1'],['0','0'],['-','−1']]],blk:['Blok',[['pkt','Punktowy']]],srv:['Zagrywka',[['err','Błąd'],['poz','Pozytywna'],['as','As']]]};
+const AUTO={'blk:pkt':[1,'Blok'],'att:+':[1,'Atak'],'att:-':[0,'Błąd ataku'],'srv:as':[1,'As'],'srv:err':[0,'Błąd zagrywki']},RECQ={neg:'-',poz:'+',perf:'#'};
 const psLabel=x=>{const g=PS[x.k];return g?g[0]+' '+((g[1].find(v=>v[0]===x.v)||[])[1]||''):''};
 const pName=id=>{const p=pl(id);return p?(String(p.num??'').trim()?'#'+String(p.num).trim()+' ':'')+p.name:'Usunięty zawodnik'};
 const nextN=st=>1+Math.max(0,...(st.ra||[]).map(x=>x.n||0),...(st.ps||[]).map(x=>x.n||0));
@@ -212,16 +212,16 @@ function pstPanel(t,sv){
 /* ---------- statystyki ---------- */
 function agg(ms){const R={},Qa={},W={},L={};let n=0;GAME.forEach(r=>R[r]={rn:0,rw:0,sn:0,sw:0});
   ms.forEach(m=>(m.sets||[]).forEach(s=>(s.ra||[]).forEach(x=>{const o=R[x.r];if(!o)return;n++;
-    if(x.s){o.sn++;if(x.w)o.sw++}else{o.rn++;if(x.w)o.rw++;if(x.q){const q=Qa[x.q]??={n:0,w:0};q.n++;if(x.w)q.w++}}
+    if(x.s){o.sn++;if(x.w)o.sw++}else{o.rn++;if(x.w)o.rw++;if(x.q){const q=Qa[x.q==='!'?'-':x.q]??={n:0,w:0};q.n++;if(x.w)q.w++}}
     if(x.y){const b=x.w?W:L;b[x.y]=(b[x.y]||0)+1}})));return{R,Qa,W,L,n}}
 const bar=(t,v,txt,c)=>`<div class="lbl"><span>${t}</span><span>${txt}</span></div><div class="trk"><i class="${c}" style="width:${Math.max(0,Math.min(100,v))}%"></i></div>`;
 function pagg(ms){const P={};ms.forEach(m=>(m.sets||[]).forEach(s=>(s.ps||[]).forEach(x=>{const o=P[x.p]??={};const k=x.k+':'+x.v;o[k]=(o[k]||0)+1})));return P}
 function pTable(ms){const P=pagg(ms),ids=Object.keys(P);if(!ids.length)return'';
   const g=(o,k)=>o[k]||0,c=v=>v?`<b>${v}</b>`:'<span class="mut">0</span>';
   ids.sort((a,b)=>{const pa=pl(a),pb=pl(b);return pa&&pb?sortP(pa,pb):pa?-1:1});
-  return`<h3 style="margin-top:8px">Statystyki zawodników</h3><p class="mut" style="font-size:14px">Skuteczność ataku = atak +1 / wszystkie ataki. Przyjęcie dobre = pozytywne + perfekcyjne / wszystkie przyjęcia.</p>
+  return`<h3 style="margin-top:8px">Statystyki zawodników</h3><p class="mut" style="font-size:14px">Skuteczność ataku = atak +1 / wszystkie ataki. Przyjęcie dobre = (pozytywne + idealne) / wszystkie przyjęcia.</p>
   <div class="scroll"><table class="ptab"><thead><tr><th></th><th class="grp sep">Blok</th><th class="grp sep" colspan="4">Atak</th><th class="grp sep" colspan="3">Zagrywka</th><th class="grp sep" colspan="4">Przyjęcie</th></tr>
-  <tr><th>Zawodnik</th><th class="sep">pkt</th><th class="sep">+1</th><th>0</th><th>−1</th><th>skut.</th><th class="sep">błąd</th><th>poz.</th><th>as</th><th class="sep">neg.</th><th>poz.</th><th>perf.</th><th>dobre</th></tr></thead><tbody>
+  <tr><th>Zawodnik</th><th class="sep">pkt</th><th class="sep">+1</th><th>0</th><th>−1</th><th>skut.</th><th class="sep">błąd</th><th>poz.</th><th>as</th><th class="sep">błąd</th><th>poz.</th><th>ideal.</th><th>dobre</th></tr></thead><tbody>
   ${ids.map(id=>{const o=P[id],at=g(o,'att:+')+g(o,'att:0')+g(o,'att:-'),rc=g(o,'rec:neg')+g(o,'rec:poz')+g(o,'rec:perf');
     return`<tr><td>${esc(pName(id))}</td><td class="sep">${c(g(o,'blk:pkt'))}</td><td class="sep">${c(g(o,'att:+'))}</td><td>${c(g(o,'att:0'))}</td><td>${c(g(o,'att:-'))}</td><td>${at?pct(g(o,'att:+'),at)+'%':'–'}</td>
     <td class="sep">${c(g(o,'srv:err'))}</td><td>${c(g(o,'srv:poz'))}</td><td>${c(g(o,'srv:as'))}</td><td class="sep">${c(g(o,'rec:neg'))}</td><td>${c(g(o,'rec:poz'))}</td><td>${c(g(o,'rec:perf'))}</td><td>${rc?pct(g(o,'rec:poz')+g(o,'rec:perf'),rc)+'%':'–'}</td></tr>`}).join('')}</tbody></table></div>`}
