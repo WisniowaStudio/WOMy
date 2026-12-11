@@ -114,8 +114,8 @@ function drawCourt(){
   const bad=new Set();if(CR.mode==='przyjecie'||CR.mode==='strefy')faults(L.P,L.z,L.act).forEach(([a,b])=>{bad.add(a);bad.add(b)});L.bad=bad;
   SL.forEach(s=>$('#tok-'+s).classList.toggle('bad',bad.has(s)));
   $('#zn').style.opacity=CR.mode==='strefy'||CR.mode==='zagrywka'?1:0;
-  const lk=locked(),lb=$('#lockbtn');lb.setAttribute('aria-pressed',lk);
-  lb.innerHTML=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="${lk?'M8 11V7a4 4 0 0 1 8 0v4':'M8 11V7a4 4 0 0 1 7.6-1.8'}"/></svg>${lk?'Zablokowane':'Odblokowane'}`;
+  const lk=locked(),lb=$('#lockbtn');lb.setAttribute('aria-pressed',lk);lb.title=lb.ariaLabel=lk?'Pozycje zablokowane, kliknij, aby odblokować':'Pozycje odblokowane, kliknij, aby zablokować';
+  lb.innerHTML=`<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="${lk?'M8 11V7a4 4 0 0 1 8 0v4':'M8 11V7a4 4 0 0 1 7.6-1.8'}"/></svg>`;
   $('#court').classList.toggle('drag',CR.mode==='przyjecie'&&!lk);
 }
 function legalBox(){const v=faults(LAY.P,LAY.z,LAY.act);
@@ -129,7 +129,7 @@ function rCourt(){
   const srv=Object.keys(z).find(s=>z[s]===1&&s!=='L');
   const sFront=fr('S'),saved=!!S.cfg.receive?.['R'+r];
   const tips={strefy:'Tak musicie stać w chwili zagrywki. Zasada: każdy z przodu stoi bliżej siatki niż jego „para” z tyłu (4–5, 3–6, 2–1), a w rzędzie zachowujecie kolejność lewo–prawo.',
-    przyjecie:`Przyjmują: ${esc(slotName('OH1'))}, ${esc(slotName('OH2'))} i libero. ${sFront?'Rozgrywający jest z przodu i czeka przy siatce.':'Rozgrywający wybiega z tyłu do siatki.'} ${locked()?'Pozycje są <b>zablokowane</b>. Kliknij kłódkę na boisku, żeby je przesuwać.':'<b>Przeciągnij żetony</b>, żeby ustawić wasz wariant przyjęcia. Potem zablokuj kłódką.'} ${saved?` <button class="x" data-act="rreset">Przywróć domyślne</button>`:''}`,
+    przyjecie:`Przyjmują: ${esc(slotName('OH1'))}, ${esc(slotName('OH2'))} i libero. ${sFront?'Rozgrywający jest z przodu i czeka przy siatce.':'Rozgrywający wybiega z tyłu do siatki.'} ${locked()?'Pozycje są <b>zablokowane</b>. Kliknij małą kłódkę w rogu boiska, żeby je przesuwać.':'<b>Przeciągnij żetony</b>, żeby ustawić wasz wariant przyjęcia. Potem zablokuj kłódką.'} ${saved?` <button class="x" data-act="rreset">Przywróć domyślne</button>`:''}`,
     zagrywka:`Zagrywa: <b>${esc(slotName(srv))}</b>. Libero nie zagrywa za środkowego, chyba że wasz regulamin na to pozwala. Po uderzeniu piłki wszyscy przechodzą na swoje pozycje.`,
     gra:'Pozycje po przejściu: z przodu przyjmujący na lewym skrzydle, środkowy w środku, rozgrywający lub atakujący po prawej. Z tyłu libero na 5, przyjmujący na 6, rozgrywający lub atakujący na 1.'};
   $('#rinfo').innerHTML=`<h3>R${r} · rozgrywający w strefie ${r}</h3>
