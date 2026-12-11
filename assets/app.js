@@ -71,13 +71,14 @@ function layout(r,mode){
     if(mode==='zagrywka'){act.forEach(s=>{if(fr(s))P[s][1]=.1});const sv=act.find(s=>z[s]===1);P[sv]=[.86,1.1]}}
   else if(mode==='przyjecie'){
     const rc=act.filter(s=>RC[s]==='p'||RC[s]==='l').sort((a,b)=>ZX[z[a]]-ZX[z[b]]||(fr(b)-fr(a)));
-    rc.forEach((s,i)=>P[s]=[[.18,.5,.82][i],fr(s)?.62:.7]);
+    rc.forEach((s,i)=>P[s]=[[.2,.5,.8][i],fr(s)?.58:.66]);
     const pair={4:5,3:6,2:1,5:4,6:3,1:2},at=n=>act.find(s=>z[s]===n);
-    act.filter(s=>!rc.includes(s)).forEach(s=>{
-      if(fr(s)){P[s]=[ZX[z[s]],.07];return}
-      const c=at(pair[z[s]]),cr=c&&rc.includes(c);
-      if(s==='S')P[s]=[({1:.9,6:.6,5:.32})[z[s]],cr?.86:.36];
-      else P[s]=[ZX[z[s]],.9]});
+    act.filter(s=>!rc.includes(s)&&fr(s)).forEach(s=>{
+      P[s]=[s==='S'?({4:.35,3:.62,2:.86})[z[s]]:z[s]===4?.1:ZX[z[s]],.08]});
+    act.filter(s=>!rc.includes(s)&&!fr(s)).forEach(s=>{
+      const c=at(pair[z[s]]);
+      if(s==='S')P[s]=rc.includes(c)?[Math.min(.94,P[c][0]+.12),P[c][1]+.14]:[P[c][0]+(z[s]===5?.09:.07),.22];
+      else P[s]=[({1:.93,6:.65,5:.07})[z[s]],.88]});
     const sv=S.cfg.receive?.['R'+r];
     if(sv)act.forEach(s=>{const p=sv[s];if(Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))P[s]=[p[0],p[1]]});
     else repair(P,z,act,new Set(rc));
