@@ -25,7 +25,7 @@
 | `SUPABASE.md` | instrukcja po polsku: założenie projektu, kolejność migracji, wyłączenie „Confirm email”, gdzie znaleźć adres i klucz, jak sprawdzić działanie, kod odzyskiwania trenera, przejście drużyn ze starszej wersji, usypianie darmowego projektu |
 | `assets/icon.svg` | ikona 512×512: granatowy kwadrat `#123b73` z zaokrągleniem 112, na nim pomarańczowe boisko `#ef8a3a` z ciemniejszym pasem przy siatce `#e67d2e`, biała siatka u góry i żółta piłka `#ffd23f` z białą obwódką i granatowymi szwami |
 | `manifest.webmanifest` | nazwa „Centrum drużyny siatkówki”, krótka nazwa „Drużyna”, `lang` pl, `display` standalone, `start_url` i `scope` „./”, tło `#ffffff`, kolor motywu `#123b73`, ikona `assets/icon.svg` (`sizes` any) |
-| `README.md` | krótki opis po polsku: do czego jest strona, tabela zakładek (jedno zdanie na zakładkę), jak otworzyć (dwukrotne kliknięcie `index.html` albo GitHub Pages), jak przenieść dane (kopia zapasowa w Składzie, przy logowaniu w Panelu trenera), krótko o logowaniu z odnośnikiem do `SUPABASE.md` |
+| `README.md` | strona główna repozytorium, bez instrukcji: tytuł „Centrum drużyny siatkówki”, pod nim duży link do strony `https://nikodynn.github.io/WOMy/`, jedno zdanie o drużynie i WOMY z informacją, że logujemy się loginem i hasłem od trenera, tabela zakładek (krótki opis każdej), a na dole drobnym drukiem odnośniki do `SUPABASE.md` i `spec.md` |
 | `.nojekyll` | pusty plik dla GitHub Pages |
 
 ### 0.2 Technologia
