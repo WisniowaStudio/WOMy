@@ -185,7 +185,7 @@ const psLabel=x=>{const g=PS[x.k];return g?g[0]+' '+((g[1].find(v=>v[0]===x.v)||
 const pShort=id=>{const p=pl(id);if(!p)return'Usunięty zawodnik';const w=String(p.name||'').trim().split(/\s+/),n=w.length>1?w[0]+' '+w[w.length-1][0]+'.':w[0]||'';return(String(p.num??'').trim()?'#'+String(p.num).trim()+' ':'')+n};
 const pName=id=>{const p=pl(id);return p?(String(p.num??'').trim()?'#'+String(p.num).trim()+' ':'')+p.name:'Usunięty zawodnik'};
 const nextN=st=>1+Math.max(0,...(st.ra||[]).map(x=>x.n||0),...(st.ps||[]).map(x=>x.n||0),...(st.sb||[]).map(x=>x.n||0));
-let SUB=null,SELP='',PEND=null,QREC='',MOREPS=false,NEWM=false,NEWE=false,NEWR=false,EDITP=false,EDITL=false;
+let SUB=null,SELP='',PEND=null,QREC='',MOREPS=false,NEWM=false,NEWE=false,NEWR=false,EDITID=null,NEWP=false,EDITL=false;
 function quick(t,sv){
   const G=layout(t.rot,t.srv?'zagrywka':'gra'),fr=G.fr,pid=s=>slotP(s)?.id||'',nm=s=>slotP(s)?pShort(slotP(s).id):RN[s];
   let first;
@@ -344,10 +344,10 @@ function rSquad(){
   $('#kbody').innerHTML=`<label style="max-width:420px;margin-top:12px">Nazwa drużyny<input data-col="cfg" data-id="team" data-f="name" value="${esc(S.cfg.team?.name)}" placeholder="np. SP 12 Warszawa"></label>
    <div class="g2"><div><div class="vhead"><h3>Ustawienie wyjściowe (R1)</h3><button class="pencil" data-act="editl" aria-pressed="${EDITL}" aria-label="${EDITL?'Zatwierdź ustawienie wyjściowe':'Edytuj ustawienie wyjściowe'}" title="${EDITL?'Zatwierdź zmiany':'Edytuj ustawienie wyjściowe'}">${EDITL?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>'}</button></div>
      ${EDITL?SL.map(s=>`<label style="margin-top:8px">${RN[s]}<select data-lineup="${s}">${popt(lu[s],s)}</select></label>`).join(''):`<ul class="list">${SL.map(s=>{const p=pl(lu[s]);return`<li class="lread"><span class="mut">${RN[s]}</span>${p?`<b>${esc(pName(p.id))}</b>`:'<span class="mut">nie przypisano</span>'}</li>`}).join('')}</ul>`}</div>
-   <div><div class="vhead"><h3>Zawodnicy (${pp.length})</h3><button class="pencil" data-act="editp" aria-pressed="${EDITP}" aria-label="${EDITP?'Zatwierdź zmiany zawodników':'Edytuj zawodników'}" title="${EDITP?'Zatwierdź zmiany':'Edytuj zawodników'}">${EDITP?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>'}</button></div>
-     <ul class="list">${EDITP?pp.map(p=>`<li class="prow"><input class="pnum" data-col="players" data-id="${esc(p.id)}" data-f="num" value="${esc(p.num)}" aria-label="Numer"><input data-col="players" data-id="${esc(p.id)}" data-f="name" class="pnm" value="${esc(p.name)}" aria-label="Imię i nazwisko">
-     <span class="ppos" role="group" aria-label="Pozycje">${posChecks('pos-'+esc(p.id),posOf(p),` data-posid="${esc(p.id)}"`)}</span><button class="x pdel" data-act="del" data-col="players" data-id="${esc(p.id)}">Usuń</button></li>`).join('')||'<li class="mut">Jeszcze nikogo. Dodaj pierwszą osobę poniżej.</li>':pp.map(p=>`<li class="pread"><span class="pnr">${esc(String(p.num??'').trim()||'–')}</span><span class="pnm2"><b>${esc(p.name)}</b><span class="mut">${esc(posOf(p).join(' · '))}</span></span></li>`).join('')||'<li class="mut">Jeszcze nikogo. Kliknij ołówek obok nagłówka, żeby dodać zawodników.</li>'}</ul>
-     ${EDITP?`<form class="form" id="pf"><label>Nr<input name="num" inputmode="numeric"></label><label>Imię i nazwisko<input name="name" required></label><div class="pform"><span class="plab">Pozycje</span>${posChecks('pos',[])}</div><button>Dodaj zawodnika</button></form>`:''}</div></div>
+   <div><div class="vhead"><h3>Zawodnicy (${pp.length})</h3><button class="plus sm" id="plusp" data-act="newp" aria-expanded="${NEWP}" aria-label="${NEWP?'Zamknij dodawanie zawodnika':'Dodaj zawodnika'}" title="${NEWP?'Zamknij':'Dodaj zawodnika'}">+</button></div>
+     ${NEWP?`<form class="form" id="pf"><label>Nr<input name="num" inputmode="numeric"></label><label>Imię i nazwisko<input name="name" required></label><div class="pform"><span class="plab">Pozycje</span>${posChecks('pos',[])}</div><button>Dodaj zawodnika</button><button type="button" class="x" data-act="newp">Zamknij</button></form>`:''}
+     <ul class="list">${pp.map(p=>EDITID===p.id?`<li class="prow"><input class="pnum" data-col="players" data-id="${esc(p.id)}" data-f="num" value="${esc(p.num)}" aria-label="Numer"><input data-col="players" data-id="${esc(p.id)}" data-f="name" class="pnm" value="${esc(p.name)}" aria-label="Imię i nazwisko">
+     <span class="ppos" role="group" aria-label="Pozycje">${posChecks('pos-'+esc(p.id),posOf(p),` data-posid="${esc(p.id)}"`)}</span><button class="x pdel" data-act="del" data-col="players" data-id="${esc(p.id)}">Usuń</button><button class="pencil pok" data-act="editone" data-id="${esc(p.id)}" aria-pressed="true" aria-label="Zatwierdź zmiany: ${esc(pName(p.id))}" title="Zatwierdź zmiany"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></li>`:`<li class="pread"><span class="pnr">${esc(String(p.num??'').trim()||'–')}</span><span class="pnm2"><b>${esc(p.name)}</b><span class="mut">${esc(posOf(p).join(' · '))}</span></span><button class="pencil" data-act="editone" data-id="${esc(p.id)}" aria-pressed="false" aria-label="Edytuj: ${esc(pName(p.id))}" title="Edytuj zawodnika"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button></li>`).join('')||'<li class="mut">Jeszcze nikogo. Kliknij <b>+</b> obok nagłówka, żeby dodać zawodników.</li>'}</ul></div></div>
    <div class="backup"><h3>Kopia zapasowa i przenoszenie danych</h3>
      <p class="mut">Pobierz plik z całą drużyną (skład, kalendarz, mecze, rywale) i wyślij go innym, np. na grupie. Po wczytaniu pliku ich strona będzie miała te same dane. Wpisy o tych samych nazwach zostaną nadpisane.</p>
      <div class="seg"><button data-act="export">Pobierz kopię (.json)</button><button data-act="copyjson">Kopiuj dane</button><label class="filebtn">Wczytaj kopię<input type="file" accept=".json,application/json" id="impfile"></label></div></div>`;
@@ -370,8 +370,10 @@ function go(){const h=location.hash.slice(1);view=VIEWS[h]?h:'ustawienia';
   document.querySelectorAll('#tabs a').forEach(a=>{const on=a.getAttribute('href')==='#'+view;a.setAttribute('aria-current',on?'page':'false');if(on)try{a.scrollIntoView({block:'nearest',inline:'center'})}catch(e){}});
   const ty=$('#tabs').offsetTop;if(scrollY>ty)scrollTo(0,ty);render()}
 const typing=()=>{const a=document.activeElement;return a&&a.matches('input,textarea,select')&&$('#v-'+view).contains(a)};
-function changed(){rHeader();if(typing()){pend=true;return}render()}
-document.addEventListener('focusout',()=>{if(pend)setTimeout(()=>{if(typing())return;pend=false;render()},0)});
+const held=()=>typing()||view==='sklad'&&EDITID!==null;
+function changed(){rHeader();if(held()){pend=true;return}render()}
+let pdown=false;addEventListener('pointerdown',()=>{pdown=true},true);addEventListener('pointerup',()=>setTimeout(()=>{pdown=false},0),true);addEventListener('pointercancel',()=>{pdown=false},true);
+document.addEventListener('focusout',()=>{if(pend)setTimeout(function f(){if(pdown)return setTimeout(f,50);if(held())return;pend=false;render()},0)});
 addEventListener('hashchange',go);
 
 function snapshot(){const data={};COLS.forEach(c=>{data[c]={};const v=S[c];(Array.isArray(v)?v:Object.values(v)).forEach(d=>{if(d&&d.id)data[c][d.id]=plain(d)})});
@@ -412,7 +414,8 @@ const ACT={
     const slot=SUB.slot,out=M.lu[slot]||'',inn=b.dataset.p;M.lu[slot]=inn;st.sb.push({n:nextN(st),slot,out,in:inn});SUB=null;SELP='';PEND=null;
     toast('Zmiana: '+pShort(inn)+' za '+(out?pShort(out):'—'));saveMatch(M)},
   editl:()=>{const a=document.activeElement;if(a&&a.blur)a.blur();EDITL=!EDITL;setTimeout(rSquad,0)},
-  editp:()=>{const a=document.activeElement;if(a&&a.blur)a.blur();const was=EDITP;EDITP=!EDITP;setTimeout(()=>{rSquad();if(was)autoFill(S.players)},0)},
+  editone:b=>{const a=document.activeElement;if(a&&a.blur)a.blur();const id=b.dataset.id,was=EDITID;EDITID=EDITID===id?null:id;pend=false;setTimeout(()=>{rSquad();if(was)autoFill(S.players)},0)},
+  newp:()=>{NEWP=!NEWP;rSquad();if(NEWP)$('#pf input[name=num]')?.focus()},
   newe:()=>{NEWE=!NEWE;rCal();if(NEWE)$('#evf input[name=title]')?.focus()},
   newr:()=>{NEWR=!NEWR;rRivals();if(NEWR)$('#rvf input[name=name]')?.focus()},
   selp:b=>{SELP=SELP===b.dataset.p?'':b.dataset.p;rMatch()},
@@ -435,7 +438,7 @@ const ACT={
       if(dl){try{await dl.save({filename:fn,data:txt});toast('Kopia zapisana.')}catch(e){toast(e&&e.code==='declined'?'Anulowano zapis.':'Nie udało się zapisać pliku. Użyj przycisku Kopiuj dane.')}return}}
     try{const blob=new Blob([txt],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){toast('Pobieranie zablokowane. Użyj przycisku Kopiuj dane.')}},
   copyjson:async()=>{try{await navigator.clipboard.writeText(JSON.stringify(snapshot()));toast('Skopiowano dane do schowka.')}catch(e){toast('Nie udało się skopiować.')}},
-  del:b=>{if(b.dataset.col==='players'&&ME===b.dataset.id){ME='';LS.set('me','')}del(b.dataset.col,b.dataset.id)}
+  del:b=>{if(b.dataset.col==='players'&&EDITID===b.dataset.id){EDITID=null;pend=false;setTimeout(rSquad,0)}if(b.dataset.col==='players'&&ME===b.dataset.id){ME='';LS.set('me','')}del(b.dataset.col,b.dataset.id)}
 };
 main.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
   if((b.dataset.act==='del'||b.dataset.confirm)&&!b.dataset.armed){e.preventDefault();b.dataset.armed=1;const o=b.textContent;b.textContent=b.dataset.confirm||'Na pewno?';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=o}},3000);return}
@@ -445,7 +448,7 @@ const FORMS={
   nsf:f=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.sets.push({r0:+f.get('r0'),s0:+f.get('s0'),ra:[]});Q='';saveMatch(M)},
   evf:f=>{NEWE=false;put('events',uid(),{type:f.get('type'),title:f.get('title').trim(),date:f.get('date'),time:f.get('time')||'',place:f.get('place').trim(),note:f.get('note').trim(),att:{}})},
   rvf:f=>{NEWR=false;put('rivals',uid(),{name:f.get('name').trim(),serve:'',recv:'',att:'',plan:''})},
-  pf:f=>{const np={id:uid(),num:f.get('num').trim(),name:f.get('name').trim(),pos:f.getAll('pos')};put('players',np.id,{num:np.num,name:np.name,pos:np.pos});autoFill([...S.players,np])}
+  pf:f=>{setTimeout(()=>$('#pf input[name=num]')?.focus(),60);const np={id:uid(),num:f.get('num').trim(),name:f.get('name').trim(),pos:f.getAll('pos')};put('players',np.id,{num:np.num,name:np.name,pos:np.pos});autoFill([...S.players,np])}
 };
 main.addEventListener('toggle',e=>{if(e.target.id==='moreps')MOREPS=e.target.open},true);
 main.addEventListener('submit',e=>{e.preventDefault();const fn=FORMS[e.target.id];if(fn){fn(new FormData(e.target));document.activeElement?.blur?.()}});
