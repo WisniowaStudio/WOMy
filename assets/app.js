@@ -229,7 +229,7 @@ function rMatch0(){
    ${quick(t,sv)}
    <div class="pts small"><button class="win" data-act="point" data-w="1">Punkt dla nas<small>bez szczegółów</small></button><button class="lose" data-act="point" data-w="0">Punkt dla rywala<small>bez szczegółów</small></button></div>
    ${last?`<div class="why"><span class="mut">Ostatnia akcja (${last.w?'nasz punkt':'punkt rywala'}), dlaczego?</span>${(last.w?WHY_W:WHY_L).map(y=>`<button class="chip${last.y===y?' on':''}" data-act="why" data-y="${esc(y)}">${y}</button>`).join('')}</div>`:''}
-   <div class="seg" style="margin-top:14px"><button data-act="subt" aria-expanded="${!!SUB}">Zmiana zawodnika${(st.sb||[]).length?` · ${(st.sb||[]).length} w secie`:''}</button><button data-act="undo"${last||(st.ps||[]).length||(st.sb||[]).length?'':' disabled'}>Cofnij ostatnią akcję</button><button data-act="endm" data-confirm="Na pewno zakończyć?">Zakończ mecz</button></div>
+   <div class="seg" style="margin-top:14px"><button data-act="subt" aria-expanded="${!!SUB}">Zmiana zawodnika${(st.sb||[]).length?` · ${(st.sb||[]).length} w secie`:''}</button><button data-act="undo"${last||(st.ps||[]).length||(st.sb||[]).length?'':' disabled'}>Cofnij ostatnią akcję</button><button data-act="endm" data-confirm="Na pewno zakończyć?">Zakończ mecz</button><button class="x" data-act="cancelm" data-confirm="Usunąć cały mecz?">Anuluj mecz</button></div>
    ${SUB?subPanel(m):''}
    <details><summary><b>Następny set</b></summary><form class="form" id="nsf"><label>Zaczynamy w<select name="r0">${rotOpts(t.rot)}</select></label><label>Pierwsza zagrywka<select name="s0"><option value="0">Rywal</option><option value="1">My</option></select></label><button>Zacznij set ${m.sets.length+1}</button></form></details>
    <details id="moreps"${MOREPS?' open':''}><summary><b>Inne akcje zawodnika</b></summary>${pstPanel(t,sv)}</details>
@@ -528,6 +528,7 @@ const ACT={
     const ln=Math.max(ra.length?ra.at(-1).n||0:-1,ps.length?ps.at(-1).n||0:-1,sb.length?sb.at(-1).n||0:-1);if(ln<0)return;
     if(sb.length&&(sb.at(-1).n||0)===ln){const x=sb.pop();M.lu=M.lu||plain(S.cfg.lineup);M.lu[x.slot]=x.out;toast('Cofnięto zmianę');saveMatch(M);return}
     if(ra.length&&(ra.at(-1).n||0)===ln)ra.pop();while(ps.length&&(ps.at(-1).n||0)===ln)ps.pop();saveMatch(M)},
+  cancelm:()=>{const m=curMatch();if(!m)return;AM=null;LS.set('am',null);Q='';QREC='';PEND=null;SUB=null;SELP='';del('matches',m.id);rMatch();toast('Mecz anulowany. Nic z niego nie zostało zapisane.')},
   endm:()=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.done=true;saveMatch(M);AM=null;LS.set('am',null);STSEL=m.id;location.hash='statystyki'},
   resume:b=>{AM=b.dataset.id;LS.set('am',AM);rMatch()},
   stview:b=>{STSEL=b.dataset.id;location.hash='statystyki'},
