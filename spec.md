@@ -27,6 +27,7 @@
 | `manifest.webmanifest` | nazwa „Centrum drużyny siatkówki”, krótka nazwa „Drużyna”, `lang` pl, `display` standalone, `start_url` i `scope` „./”, tło `#ffffff`, kolor motywu `#123b73`, ikona `assets/icon.svg` (`sizes` any) |
 | `README.md` | strona główna repozytorium, bez instrukcji: tytuł „Centrum drużyny siatkówki”, pod nim duży link do strony `https://nikodynn.github.io/WOMy/`, jedno zdanie o drużynie i WOMY z informacją, że logujemy się loginem i hasłem od trenera, tabela zakładek (krótki opis każdej), a na dole drobnym drukiem odnośniki do `SUPABASE.md` i `spec.md` |
 | `.nojekyll` | pusty plik dla GitHub Pages |
+| `.gitignore` | pliki z promptami (`prompt*.md`, `*prompt*.md`) zostają tylko lokalnie i nie trafiają do repozytorium |
 
 ### 0.2 Technologia
 
