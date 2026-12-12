@@ -1,95 +1,144 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Centrum drużyny siatkówki</title>
-<meta name="description" content="Centrum szkolnej drużyny siatkówki: interaktywne ustawienia R1–R6 (5-1 z libero) ze strzałkami i animacją akcji, zapis meczów, statystyki drużyny i zawodników, kalendarz z obecnością, notatki o rywalach i skład.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#123b73">
-<meta property="og:title" content="Centrum drużyny siatkówki">
-<meta property="og:description" content="Ustawienia R1–R6, mecze, statystyki zawodników, kalendarz i rywale. Cel: WOMY Warszawa.">
-<meta property="og:image" content="docs/screenshot.png">
-<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta name="color-scheme" content="light dark">
+<title>Centrum drużyny siatkówki</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous" defer></script>
+<script src="assets/config.js" defer></script>
+<script src="assets/app.js" defer></script>
 </head>
 <body>
 
-<header class="top band">
-  <div class="tl"><h1 id="teamName">Nasza drużyna</h1><p class="sub">Centrum drużyny · cel: WOMY Warszawa</p></div>
-  <div class="tr"><div class="next" id="next"></div><label class="me"><span>Jestem</span><select id="me"><option value="">— wybierz —</option></select></label></div>
-  <div class="stat" id="stat">Łączenie z danymi drużyny…</div>
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <h1 id="teamName">Nasza drużyna</h1>
+      <p class="sub">Centrum drużyny · cel: WOMY Warszawa</p>
+    </div>
+    <div class="cd" id="cd">
+      <p class="cd-none">Dodaj mecze w kalendarzu, a tu pojawi się odliczanie.</p>
+    </div>
+    <label class="me" id="meBox">
+      <span>Jestem</span>
+      <select id="me">
+        <option value="">— wybierz —</option>
+        <option value="trener">Trener</option>
+      </select>
+    </label>
+    <div class="top-who" id="who" hidden>
+      <span id="whoName"></span>
+      <button type="button" id="logoutTop" data-act="logout">Wyloguj</button>
+    </div>
+    <p id="stat"></p>
+  </div>
 </header>
-<nav class="tabs scroll" id="tabs" aria-label="Sekcje">
-  <a href="#ustawienia">Ustawienia<span class="xl"> R1–R6</span></a><a href="#mecz">Mecze</a><a href="#statystyki">Statystyki</a><a href="#highlights">Highlights</a><a href="#kalendarz">Kalendarz</a><a href="#rywale">Rywale</a><a href="#sklad">Skład</a>
+
+<nav id="tabs" aria-label="Zakładki">
+  <div class="wrap tabs-in">
+    <a href="#ustawienia" aria-current="page">Ustawienia<span class="long">&nbsp;R1–R6</span></a>
+    <a href="#mecz">Mecze</a>
+    <a href="#statystyki">Statystyki</a>
+    <a href="#highlights">Highlights</a>
+    <a href="#kalendarz">Kalendarz</a>
+    <a href="#rywale">Rywale</a>
+    <a href="#sklad">Skład</a>
+    <a href="#trener" id="tabTrener" hidden><span class="long">Panel trenera</span><span class="short">Trener</span></a>
+  </div>
 </nav>
 
-<main id="main">
+<main id="main" class="wrap">
 
-<section class="view band wrap" id="v-ustawienia">
-  <div class="cgrid">
-    <div>
-      <div class="cwrap"><button class="lockbtn" id="lockbtn" data-act="lock" aria-pressed="true"></button>
-      <svg id="court" viewBox="0 0 300 350" role="img" aria-label="Boisko z ustawieniem zawodników">
-        <rect width="300" height="350" fill="#1a4f96"/>
-        <rect x="15" y="40" width="270" height="270" fill="#ef8a3a"/>
-        <rect x="15" y="40" width="270" height="90" fill="#e67d2e"/>
-        <g stroke="#fff" stroke-width="2" fill="none"><rect x="15" y="40" width="270" height="270"/><line x1="15" y1="130" x2="285" y2="130"/></g>
-        <rect x="4" y="33" width="292" height="7" fill="#0f1c2e"/><rect x="4" y="30" width="292" height="3" fill="#fff"/>
-        <text x="150" y="21" fill="#c9d7ee" font-size="11" font-family="Barlow,system-ui,sans-serif" text-anchor="middle">Siatka · strona rywala</text>
-        <text id="phase" x="150" y="343" fill="#c9d7ee" font-size="10" font-family="Barlow,system-ui,sans-serif" text-anchor="middle">Linia końcowa i pole zagrywki</text>
-        <defs><marker id="ahd" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#0f1c2e"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#d7192d"/></marker></defs>
-        <g class="zn" id="zn"></g><g id="arrows"></g><g id="toks"></g>
-      </svg></div>
-      <div class="legend"><span><i style="background:var(--ball)"></i>Rozgrywający</span><span><i style="background:#c2185b"></i>Atakujący</span><span><i style="background:#1a4f96"></i>Przyjmujący</span><span><i style="background:#0f1c2e;outline:1px solid #888"></i>Środkowy</span><span><i style="background:#24a866"></i>Libero</span></div>
+  <section class="view" id="v-ustawienia" aria-labelledby="h-ust">
+    <h2 id="h-ust" class="sr">Ustawienia R1–R6</h2>
+    <div class="setup">
+      <div class="court-col">
+        <div class="court-wrap" id="courtWrap"></div>
+        <ul class="legend">
+          <li><i class="dot" style="background:#ffd23f"></i>Rozgrywający</li>
+          <li><i class="dot" style="background:#c2185b"></i>Atakujący</li>
+          <li><i class="dot" style="background:#1a4f96"></i>Przyjmujący</li>
+          <li><i class="dot dot-mb" style="background:#0f1c2e"></i>Środkowy</li>
+          <li><i class="dot" style="background:#24a866"></i>Libero</li>
+        </ul>
+      </div>
+      <div class="panel" id="setupPanel"></div>
     </div>
-    <div>
-      <p class="mut" style="margin-bottom:6px">Ustawienie</p><div class="seg" id="rots"></div>
-      <p class="mut" style="margin-bottom:6px">Moment akcji</p><div class="seg" id="modes"></div>
-      <div class="seg"><button data-act="play" class="playb">Odtwórz całą akcję<small>przyjęcie → rozegranie → atak → powrót</small></button><button data-act="rotnext">Następny obrót</button></div>
-      <div class="info" id="rinfo"></div>
+  </section>
+
+  <section class="view" id="v-mecz" hidden aria-labelledby="h-mecz">
+    <div class="vh">
+      <h2 id="h-mecz">Mecze</h2>
+      <button type="button" class="plus" id="plusm" data-act="plusm" aria-label="Dodaj nowy mecz" title="Dodaj nowy mecz" aria-expanded="false"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 6v22M6 17h22"/></svg></button>
     </div>
-  </div>
-</section>
+    <div id="b-mecz"></div>
+  </section>
 
-<section class="view band wrap" id="v-mecz" hidden>
-  <div class="vhead"><h2>Mecze</h2><button class="plus" id="plusm" data-act="newm" aria-label="Dodaj nowy mecz" title="Dodaj nowy mecz">+</button></div>
-  <div id="mbody"></div>
-</section>
+  <section class="view" id="v-statystyki" hidden aria-labelledby="stTitle">
+    <h2 id="stTitle" class="st-title">Statystyki</h2>
+    <div id="b-statystyki"></div>
+  </section>
 
-<section class="view band wrap" id="v-statystyki" hidden>
-  <div id="sbody"></div>
-</section>
+  <section class="view" id="v-highlights" hidden aria-labelledby="h-hl">
+    <div class="vh">
+      <h2 id="h-hl">Highlights</h2>
+      <button type="button" class="plus" id="plush" data-act="plush" aria-label="Dodaj film" title="Dodaj film" aria-expanded="false"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 6v22M6 17h22"/></svg></button>
+    </div>
+    <div id="hfWrap"></div>
+    <div id="hfilt"></div>
+    <div id="hgrid" class="hgrid"></div>
+    <p id="hempty" class="empty" hidden>Kliknij <b>+</b> w prawym górnym rogu, żeby wgrać pierwszy film z meczu: as, blok, najlepsza akcja.</p>
+  </section>
 
-<section class="view band wrap" id="v-kalendarz" hidden>
-  <div class="vhead"><h2>Kalendarz i obecność</h2><button class="plus" id="plusc" data-act="newe" aria-label="Dodaj wydarzenie" title="Dodaj wydarzenie">+</button></div>
-  <div id="cbody"></div>
-</section>
+  <section class="view" id="v-kalendarz" hidden aria-labelledby="h-kal">
+    <div class="vh">
+      <h2 id="h-kal">Kalendarz i obecność</h2>
+      <button type="button" class="plus" id="plusc" data-act="plusc" aria-label="Dodaj wydarzenie" title="Dodaj wydarzenie" aria-expanded="false"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 6v22M6 17h22"/></svg></button>
+    </div>
+    <div id="b-kalendarz"></div>
+  </section>
 
-<section class="view band wrap" id="v-rywale" hidden>
-  <div class="vhead"><h2>Rywale</h2><button class="plus" id="plusr" data-act="newr" aria-label="Dodaj rywala" title="Dodaj rywala">+</button></div>
-  <div id="rbody"></div>
-</section>
+  <section class="view" id="v-rywale" hidden aria-labelledby="h-riv">
+    <div class="vh">
+      <h2 id="h-riv">Rywale</h2>
+      <button type="button" class="plus" id="plusr" data-act="plusr" aria-label="Dodaj rywala" title="Dodaj rywala" aria-expanded="false"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 6v22M6 17h22"/></svg></button>
+    </div>
+    <div id="b-rywale"></div>
+  </section>
 
-<section class="view band wrap" id="v-highlights" hidden>
-  <div class="vhead"><h2>Highlights</h2><button class="plus" id="plush" data-act="newh" aria-label="Dodaj film" title="Dodaj film">+</button></div>
-  <div id="hform"></div>
-  <div id="hlist"></div>
-</section>
+  <section class="view" id="v-sklad" hidden aria-labelledby="h-sk">
+    <h2 id="h-sk">Skład i ustawienie wyjściowe</h2>
+    <div id="b-sklad"></div>
+  </section>
 
-<section class="view band wrap" id="v-sklad" hidden>
-  <h2>Skład i ustawienie wyjściowe</h2>
-  <div id="kbody"></div>
-</section>
+  <section class="view" id="v-trener" hidden aria-labelledby="h-tr">
+    <h2 id="h-tr">Panel trenera</h2>
+    <div id="b-trener"></div>
+  </section>
+
+  <section class="view" id="v-login" hidden aria-labelledby="h-login">
+    <div id="b-login"></div>
+  </section>
+
 </main>
 
-<footer class="foot band"><span>Centrum drużyny siatkówki · przygotowania do WOMY Warszawa</span><span><a href="https://github.com/nikodynn/WOMy">Kod na GitHubie</a></span></footer>
-<div id="toast" role="status"></div>
+<footer class="foot">
+  <div class="wrap foot-in">
+    <span>Centrum drużyny siatkówki · przygotowania do WOMY Warszawa</span>
+    <a href="https://github.com/nikodynn/WOMy" target="_blank" rel="noopener">Kod na GitHubie</a>
+  </div>
+</footer>
 
-<script src="assets/app.js"></script>
+<div id="toast" role="status" aria-live="polite"></div>
+
 </body>
 </html>

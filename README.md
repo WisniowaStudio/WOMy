@@ -1,59 +1,43 @@
-# Centrum drużyny siatkówki 🏐
+# Centrum drużyny siatkówki
 
-Strona dla szkolnej drużyny siatkarskiej, która przygotowuje się do **WOMY – Warszawskiej Olimpiady Młodzieży**. Działa w przeglądarce na telefonie i komputerze. Można ją też zainstalować na ekranie głównym jak aplikację.
+Strona szkolnej drużyny siatkarskiej przygotowującej się do **WOMY – Warszawskiej Olimpiady Młodzieży**. Gramy systemem 5-1 z libero. Na stronie trener ustawia skład, zawodnicy sprawdzają ustawienia i zaznaczają obecność, a osoba na ławce zapisuje mecz na żywo.
 
-**Strona online:** https://nikodynn.github.io/WOMy/
-
-![Zrzut ekranu: interaktywne boisko z ustawieniem R1](docs/screenshot.png)
-
-## Co potrafi
+## Zakładki
 
 | Zakładka | Do czego służy |
 |---|---|
-| **Ustawienia R1–R6** | Interaktywne boisko w systemie 5-1 z libero. Przełączasz obrót i moment akcji: strefy, przyjęcie, zagrywkę i grę po przejściu. W przyjęciu przeciągasz żetony, żeby zapisać swój wariant. Przycisk „Odtwórz” animuje przejście na pozycje. |
-| **Mecze** | Jedna osoba z ławki klika „punkt dla nas” albo „punkt dla rywala”, a strona sama pilnuje obrotów. Szybki zapis: przyjęcie (błąd, pozytywne, idealne) albo zagrywka przy nazwisku, potem sposób zdobycia punktu i zawodnik i powód punktu. |
-| **Statystyki** | Side-out i break w każdym ustawieniu, bilans punktów, skuteczność po danej jakości przyjęcia, skąd biorą się punkty. Strona od razu pokazuje najsłabsze ustawienie. |
-| **Highlights** | Filmy z meczów: każdy może wgrać nagranie (w wersji na GitHubie zostaje na urządzeniu) albo dodać link do YouTube lub Google Drive. |
-| **Kalendarz** | Treningi, mecze i etapy WOMY. Każdy zaznacza „będę” albo „nie będę”, a u góry strony widać odliczanie do najbliższego meczu. |
-| **Rywale** | Notatki o drużynach: zagrywka, przyjęcie, atak i wasz plan na nich. |
-| **Skład** | Zawodnicy, numery, pozycje i ustawienie wyjściowe. Tu jest też kopia zapasowa danych. |
+| Ustawienia R1–R6 | Boisko z ustawieniem w każdym obrocie: strefy, przyjęcie zagrywki ze strzałkami, nasza zagrywka, gra po przejściu i animacja całej akcji. |
+| Mecze | Zapis meczu na żywo: punkty, akcje zawodników, zmiany, cofanie i kolejne sety. |
+| Statystyki | Side-out, break, bilans każdego ustawienia, statystyki zawodników i skąd biorą się punkty. |
+| Highlights | Filmy z meczów: wgrany plik albo link (YouTube, Google Drive). |
+| Kalendarz | Treningi, mecze i WOMY z odliczaniem w nagłówku oraz obecnością „Będę” / „Nie będę”. |
+| Rywale | Notatki o drużynach przeciwnych i nasz plan na każdą z nich. |
+| Skład | Zawodnicy z pozycjami, ustawienie wyjściowe (R1) i kopia zapasowa danych. |
+| Panel trenera | Tylko z logowaniem i tylko dla trenera: nazwa drużyny, hasła, kod odzyskiwania, konta zawodników, kopia zapasowa, usunięcie drużyny. |
 
-## Gdzie są dane
+## Jak otworzyć
 
-Wszystko zapisuje się **w przeglądarce na danym urządzeniu** (localStorage), bez kont i bez serwera. Żeby przenieść dane na inny telefon, wejdź w **Skład → Kopia zapasowa**:
+- **Na komputerze:** kliknij dwukrotnie plik `index.html`. Strona działa bez instalowania czegokolwiek.
+- **W internecie:** wrzuć folder do repozytorium i włącz GitHub Pages (plik `.nojekyll` jest już na miejscu).
 
-1. Trener albo kapitan klika **Pobierz kopię (.json)**.
-2. Wysyła plik drużynie, np. na grupie.
-3. Każdy klika **Wczytaj kopię** i wybiera ten plik.
+Bez internetu strona też działa, tylko z zapasową czcionką.
 
-> Wyczyszczenie danych przeglądarki usuwa też dane strony. Po każdym meczu róbcie kopię.
+## Logowanie i wspólne dane (opcjonalnie)
 
-## Jak działa obrót
+Strona może korzystać z darmowego Supabase. Wtedy cała drużyna ma te same dane na wszystkich urządzeniach:
 
-Numer ustawienia oznacza strefę, w której stoi rozgrywający (R1 to rozgrywający w strefie 1). W meczu ustawienia idą w kolejności **R1 → R6 → R5 → R4 → R3 → R2**. W zakładce Skład wybierasz, kto stoi za rozgrywającym: przyjmujący (najczęściej) albo środkowy.
+- trener zakłada drużynę i dostaje kod odzyskiwania hasła;
+- wszyscy logują się samym loginem i hasłem, bez e-maila;
+- zawodnik zaznacza swoją obecność i dodaje filmy, a skład, kalendarz i rywali zmienia tylko trener.
 
-## Struktura projektu
+Instrukcja krok po kroku jest w pliku [SUPABASE.md](SUPABASE.md). Bez tej konfiguracji (puste pola w `assets/config.js`) strona działa jak niżej: dane zostają w przeglądarce.
 
-```
-index.html              – układ strony i zakładki
-assets/style.css        – wygląd (jasny i ciemny motyw)
-assets/app.js           – cała logika: ustawienia, mecz, statystyki, zapis danych
-assets/icon.svg, *.png  – ikony
-manifest.webmanifest    – instalacja na telefonie
-docs/screenshot.png     – zrzut ekranu do README
-```
+## Jak przenieść dane
 
-Bez frameworków i bez budowania: to zwykły HTML, CSS i JavaScript. Żeby uruchomić stronę u siebie, otwórz `index.html` w przeglądarce albo wpisz:
+Dane zapisują się w przeglądarce na danym urządzeniu. Żeby przenieść je na inne urządzenie albo wysłać drużynie:
 
-```bash
-python3 -m http.server 8000
-# potem wejdź na http://localhost:8000
-```
+1. Otwórz zakładkę **Skład** (przy logowaniu: **Panel trenera**) i przewiń do sekcji „Kopia zapasowa i przenoszenie danych”.
+2. Kliknij **„Pobierz kopię (.json)”** (albo „Kopiuj dane”) i wyślij plik, np. na grupie.
+3. Na drugim urządzeniu kliknij **„Wczytaj kopię”** i wybierz ten plik.
 
-## Jak pracujemy razem
-
-Zobacz [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Licencja
-
-[MIT](LICENSE)
+Kopia zawiera skład, kalendarz, mecze, rywali i listę filmów, ale bez samych nagrań wgranych z urządzenia.
