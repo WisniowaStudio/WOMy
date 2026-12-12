@@ -238,7 +238,7 @@ function rMatch0(){
 function subPanel(m){
   const lu=m.lu||S.cfg.lineup||{},used=new Set(Object.values(lu).filter(Boolean)),bench=[...S.players].filter(p=>!used.has(p.id)).sort(sortP);
   if(!SUB.slot)return`<div class="pick"><span class="mut">Kto schodzi?</span>${SL.filter(s=>pl(lu[s])).map(s=>`<button class="chip" data-act="subout" data-s="${s}">${esc(pShort(lu[s]))} <span class="chs">· ${esc(RN[s])}</span></button>`).join('')}<button class="x" data-act="subt">Anuluj</button></div>`;
-  return`<div class="pick"><span class="mut">Kto wchodzi za ${esc(pShort(lu[SUB.slot]))} (${esc(RN[SUB.slot])})?</span>${bench.length?bench.map(p=>`<button class="chip" data-act="subin" data-p="${esc(p.id)}">${esc(pShort(p.id))}${p.pos?` <span class="chs">· ${esc(p.pos)}</span>`:''}</button>`).join(''):'<span class="mut">Brak zawodników na ławce. Dodaj ich w zakładce Skład.</span>'}<button class="x" data-act="subout" data-s="">Wstecz</button><button class="x" data-act="subt">Anuluj</button></div>`;
+  return`<div class="pick"><span class="mut">Kto wchodzi za ${esc(pShort(lu[SUB.slot]))} (${esc(RN[SUB.slot])})?</span>${bench.length?bench.map(p=>`<button class="chip" data-act="subin" data-p="${esc(p.id)}">${esc(pShort(p.id))}${posOf(p).length?` <span class="chs">· ${esc(posOf(p).join(', '))}</span>`:''}</button>`).join(''):'<span class="mut">Brak zawodników na ławce. Dodaj ich w zakładce Skład.</span>'}<button class="x" data-act="subout" data-s="">Wstecz</button><button class="x" data-act="subt">Anuluj</button></div>`;
 }
 function pstPanel(t,sv){
   const L=layout(t.rot,t.srv?'zagrywka':'gra'),court=L.act.map(s=>slotP(s)).filter(Boolean),ids=new Set(court.map(p=>p.id)),rest=[...S.players].filter(p=>!ids.has(p.id)).sort(sortP);
@@ -251,7 +251,7 @@ function pstPanel(t,sv){
     ${t.srv&&srvP?`<div class="why"><span class="mut">Zagrywa ${esc(pShort(srvP.id))}</span>${PS.srv[1].map(([v,n])=>`<button class="chip" data-act="ps" data-p="${esc(srvP.id)}" data-k="srv" data-v="${v}">${n}</button>`).join('')}</div>`:''}
     <div class="seg pgrid" style="margin:8px 0 4px">${court.map(p=>chip(p,1)).join('')}${rest.length?rest.map(p=>chip(p,0)).join(''):''}</div>
     ${court.length<6?'<p class="mut" style="font-size:14px">Przypisz zawodników do ról w zakładce Skład, żeby strona wiedziała, kto jest na boisku (obwódka) i kto zagrywa.</p>':''}
-    ${SELP?(SELP===S.cfg.lineup?.L||pl(SELP)?.pos==='Libero'?['rec']:['rec','att','blk','srv']).map(k=>row(k,SELP)).join(''):'<p class="mut" style="font-size:14px">Wybierz zawodnika, potem jego akcję.</p>'}</div>`;
+    ${SELP?(SELP===S.cfg.lineup?.L||posOf(pl(SELP)).includes('Libero')?['rec']:['rec','att','blk','srv']).map(k=>row(k,SELP)).join(''):'<p class="mut" style="font-size:14px">Wybierz zawodnika, potem jego akcję.</p>'}</div>`;
 }
 
 /* ---------- statystyki ---------- */
@@ -327,17 +327,27 @@ function rRivals(){
 
 /* ---------- skład ---------- */
 const POS=['Rozgrywający','Atakujący','Przyjmujący','Środkowy','Libero','Uniwersalny'];
+const posOf=p=>Array.isArray(p?.pos)?p.pos:(p?.pos?[p.pos]:[]);
+const SLOTPOS={S:'Rozgrywający',OPP:'Atakujący',OH1:'Przyjmujący',OH2:'Przyjmujący',MB1:'Środkowy',MB2:'Środkowy',L:'Libero'};
+function autoFill(players){const lu=plain(S.cfg.lineup),used=new Set(SL.map(s=>lu[s]).filter(id=>id&&players.some(p=>p.id===id))),added=[];
+  const pool=[...players].sort((a,b)=>posOf(a).length-posOf(b).length||sortP(a,b));
+  for(const s of SL){if(lu[s]&&players.some(p=>p.id===lu[s]))continue;
+    const c=pool.find(p=>!used.has(p.id)&&posOf(p).includes(SLOTPOS[s]));if(c){lu[s]=c.id;used.add(c.id);added.push([s,c])}}
+  if(added.length){put('cfg','lineup',lu);toast('Dodano do pierwszego składu: '+added.map(([s,c])=>(String(c.num??'').trim()?'#'+String(c.num).trim()+' ':'')+c.name+' ('+RN[s]+')').join(', '))}}
+const posChecks=(name,sel,extra)=>`<span class="pchks">${POS.map(x=>`<label class="pchk"><input type="checkbox" name="${name}" value="${x}"${sel.includes(x)?' checked':''}${extra||''}><span>${x}</span></label>`).join('')}</span>`;
 const sortP=(a,b)=>(parseInt(a.num)||999)-(parseInt(b.num)||999)||String(a.name).localeCompare(String(b.name),'pl');
 function rSquad(){
   const pp=[...S.players].sort(sortP),lu=S.cfg.lineup||{};
-  const popt=v=>'<option value="">— rola —</option>'+pp.map(p=>`<option value="${esc(p.id)}"${p.id===v?' selected':''}>${esc((p.num?'#'+p.num+' ':'')+p.name)}</option>`).join('');
+  const o1=(p,v)=>`<option value="${esc(p.id)}"${p.id===v?' selected':''}>${esc((p.num?'#'+p.num+' ':'')+p.name)}${posOf(p).length?' · '+esc(posOf(p).join(', ')):''}</option>`;
+  const popt=(v,s)=>{const m=pp.filter(p=>posOf(p).includes(SLOTPOS[s])),o=pp.filter(p=>!posOf(p).includes(SLOTPOS[s]));
+    return'<option value="">— rola —</option>'+(m.length?`<optgroup label="${esc(SLOTPOS[s])}">${m.map(p=>o1(p,v)).join('')}</optgroup>`:'')+(o.length?`<optgroup label="${m.length?'Pozostali':'Zawodnicy'}">${o.map(p=>o1(p,v)).join('')}</optgroup>`:'')};
   $('#kbody').innerHTML=`<label style="max-width:420px;margin-top:12px">Nazwa drużyny<input data-col="cfg" data-id="team" data-f="name" value="${esc(S.cfg.team?.name)}" placeholder="np. SP 12 Warszawa"></label>
    <div class="g2"><div><div class="vhead"><h3>Ustawienie wyjściowe (R1)</h3><button class="pencil" data-act="editl" aria-pressed="${EDITL}" aria-label="${EDITL?'Zatwierdź ustawienie wyjściowe':'Edytuj ustawienie wyjściowe'}" title="${EDITL?'Zatwierdź zmiany':'Edytuj ustawienie wyjściowe'}">${EDITL?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>'}</button></div>
-     ${EDITL?SL.map(s=>`<label style="margin-top:8px">${RN[s]}<select data-lineup="${s}">${popt(lu[s])}</select></label>`).join(''):`<ul class="list">${SL.map(s=>{const p=pl(lu[s]);return`<li class="lread"><span class="mut">${RN[s]}</span>${p?`<b>${esc(pName(p.id))}</b>`:'<span class="mut">nie przypisano</span>'}</li>`}).join('')}</ul>`}</div>
+     ${EDITL?SL.map(s=>`<label style="margin-top:8px">${RN[s]}<select data-lineup="${s}">${popt(lu[s],s)}</select></label>`).join(''):`<ul class="list">${SL.map(s=>{const p=pl(lu[s]);return`<li class="lread"><span class="mut">${RN[s]}</span>${p?`<b>${esc(pName(p.id))}</b>`:'<span class="mut">nie przypisano</span>'}</li>`}).join('')}</ul>`}</div>
    <div><div class="vhead"><h3>Zawodnicy (${pp.length})</h3><button class="pencil" data-act="editp" aria-pressed="${EDITP}" aria-label="${EDITP?'Zatwierdź zmiany zawodników':'Edytuj zawodników'}" title="${EDITP?'Zatwierdź zmiany':'Edytuj zawodników'}">${EDITP?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>'}</button></div>
      <ul class="list">${EDITP?pp.map(p=>`<li class="prow"><input class="pnum" data-col="players" data-id="${esc(p.id)}" data-f="num" value="${esc(p.num)}" aria-label="Numer"><input data-col="players" data-id="${esc(p.id)}" data-f="name" class="pnm" value="${esc(p.name)}" aria-label="Imię i nazwisko">
-     <select class="ppos" data-col="players" data-id="${esc(p.id)}" data-f="pos" aria-label="Pozycja">${POS.map(x=>`<option${x===p.pos?' selected':''}>${x}</option>`).join('')}</select><button class="x pdel" data-act="del" data-col="players" data-id="${esc(p.id)}">Usuń</button></li>`).join('')||'<li class="mut">Jeszcze nikogo. Dodaj pierwszą osobę poniżej.</li>':pp.map(p=>`<li class="pread"><span class="pnr">${esc(String(p.num??'').trim()||'–')}</span><span class="pnm2"><b>${esc(p.name)}</b><span class="mut">${esc(p.pos||'')}</span></span></li>`).join('')||'<li class="mut">Jeszcze nikogo. Kliknij ołówek obok nagłówka, żeby dodać zawodników.</li>'}</ul>
-     ${EDITP?`<form class="form" id="pf"><label>Nr<input name="num" inputmode="numeric"></label><label>Imię i nazwisko<input name="name" required></label><label>Pozycja<select name="pos">${POS.map(x=>`<option>${x}</option>`).join('')}</select></label><button>Dodaj zawodnika</button></form>`:''}</div></div>
+     <span class="ppos" role="group" aria-label="Pozycje">${posChecks('pos-'+esc(p.id),posOf(p),` data-posid="${esc(p.id)}"`)}</span><button class="x pdel" data-act="del" data-col="players" data-id="${esc(p.id)}">Usuń</button></li>`).join('')||'<li class="mut">Jeszcze nikogo. Dodaj pierwszą osobę poniżej.</li>':pp.map(p=>`<li class="pread"><span class="pnr">${esc(String(p.num??'').trim()||'–')}</span><span class="pnm2"><b>${esc(p.name)}</b><span class="mut">${esc(posOf(p).join(' · '))}</span></span></li>`).join('')||'<li class="mut">Jeszcze nikogo. Kliknij ołówek obok nagłówka, żeby dodać zawodników.</li>'}</ul>
+     ${EDITP?`<form class="form" id="pf"><label>Nr<input name="num" inputmode="numeric"></label><label>Imię i nazwisko<input name="name" required></label><div class="pform"><span class="plab">Pozycje</span>${posChecks('pos',[])}</div><button>Dodaj zawodnika</button></form>`:''}</div></div>
    <div class="backup"><h3>Kopia zapasowa i przenoszenie danych</h3>
      <p class="mut">Pobierz plik z całą drużyną (skład, kalendarz, mecze, rywale) i wyślij go innym, np. na grupie. Po wczytaniu pliku ich strona będzie miała te same dane. Wpisy o tych samych nazwach zostaną nadpisane.</p>
      <div class="seg"><button data-act="export">Pobierz kopię (.json)</button><button data-act="copyjson">Kopiuj dane</button><label class="filebtn">Wczytaj kopię<input type="file" accept=".json,application/json" id="impfile"></label></div></div>`;
@@ -402,7 +412,7 @@ const ACT={
     const slot=SUB.slot,out=M.lu[slot]||'',inn=b.dataset.p;M.lu[slot]=inn;st.sb.push({n:nextN(st),slot,out,in:inn});SUB=null;SELP='';PEND=null;
     toast('Zmiana: '+pShort(inn)+' za '+(out?pShort(out):'—'));saveMatch(M)},
   editl:()=>{const a=document.activeElement;if(a&&a.blur)a.blur();EDITL=!EDITL;setTimeout(rSquad,0)},
-  editp:()=>{const a=document.activeElement;if(a&&a.blur)a.blur();EDITP=!EDITP;setTimeout(rSquad,0)},
+  editp:()=>{const a=document.activeElement;if(a&&a.blur)a.blur();const was=EDITP;EDITP=!EDITP;setTimeout(()=>{rSquad();if(was)autoFill(S.players)},0)},
   newe:()=>{NEWE=!NEWE;rCal();if(NEWE)$('#evf input[name=title]')?.focus()},
   newr:()=>{NEWR=!NEWR;rRivals();if(NEWR)$('#rvf input[name=name]')?.focus()},
   selp:b=>{SELP=SELP===b.dataset.p?'':b.dataset.p;rMatch()},
@@ -435,13 +445,15 @@ const FORMS={
   nsf:f=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.sets.push({r0:+f.get('r0'),s0:+f.get('s0'),ra:[]});Q='';saveMatch(M)},
   evf:f=>{NEWE=false;put('events',uid(),{type:f.get('type'),title:f.get('title').trim(),date:f.get('date'),time:f.get('time')||'',place:f.get('place').trim(),note:f.get('note').trim(),att:{}})},
   rvf:f=>{NEWR=false;put('rivals',uid(),{name:f.get('name').trim(),serve:'',recv:'',att:'',plan:''})},
-  pf:f=>{put('players',uid(),{num:f.get('num').trim(),name:f.get('name').trim(),pos:f.get('pos')})}
+  pf:f=>{const np={id:uid(),num:f.get('num').trim(),name:f.get('name').trim(),pos:f.getAll('pos')};put('players',np.id,{num:np.num,name:np.name,pos:np.pos});autoFill([...S.players,np])}
 };
 main.addEventListener('toggle',e=>{if(e.target.id==='moreps')MOREPS=e.target.open},true);
 main.addEventListener('submit',e=>{e.preventDefault();const fn=FORMS[e.target.id];if(fn){fn(new FormData(e.target));document.activeElement?.blur?.()}});
 main.addEventListener('change',e=>{const t=e.target;
   if(t.id==='stsel'){STSEL=t.value;rStats();return}
   if(t.id==='impfile'){const f=t.files&&t.files[0];if(!f)return;if(f.size>5e6)return toast('Plik jest za duży.');f.text().then(x=>{let o;try{o=JSON.parse(x)}catch(e){return toast('Nie da się odczytać pliku.')}importData(o)});t.value='';return}
+  if(t.dataset.posid){const id=t.dataset.posid,cur=getDoc('players',id);if(!cur)return;const pos=[...main.querySelectorAll(`input[data-posid="${CSS.escape(id)}"]:checked`)].map(x=>x.value);
+    const c=plain(cur);c.pos=pos;put('players',id,c);autoFill(S.players.map(p=>p.id===id?{...p,pos}:p));return}
   if(t.dataset.lineup){const c=plain(S.cfg.lineup);c[t.dataset.lineup]=t.value;put('cfg','lineup',c);return}
   if(t.dataset.f&&t.dataset.col){const c=plain(getDoc(t.dataset.col,t.dataset.id));c[t.dataset.f]=t.value;put(t.dataset.col,t.dataset.id,c)}});
 $('#me').addEventListener('change',e=>{ME=e.target.value;LS.set('me',ME);render()});
