@@ -111,6 +111,7 @@ const store = {
   data: {},                 // efektywne dane: kolekcja -> id -> dokument
   snap: {},                 // tryb wspólny: ostatni stan z bazy
   overlay: {},              // tryb wspólny: zapisy w drodze (dokument albo null = usunięty)
+  fresh: {},                // tryb wspólny: kolekcje, które przyszły już z bazy (nie z pamięci podręcznej)
   subs: {},
   db: null,
   claude: false,
@@ -314,6 +315,7 @@ function initData() {
           store.snap[c] = m;
           if (!(snap && snap.metadata && snap.metadata.fromCache)) {
             answered = true;
+            store.fresh[c] = true;
             clearTimeout(slowTimer);
             setStat('synced');
           }
@@ -697,6 +699,10 @@ function toLoggedOut(msg) {
   ACC.list = null;
   UI.mfOpen = false; UI.hfOpen = false; UI.hfile = null; UI.evOpen = false; UI.rvOpen = false;
   UI.pfOpen = false; UI.luEdit = false; UI.pEdit = null; UI.watch = null; UI.assetMode = 'checking';
+  UI.pvEdit = false;
+  UI.lockOpen = false;
+  pvDrop();                     // wylogowanie kończy podgląd zmian na boisku
+  rxDrop();                     // i podgląd albo szkic pozycji przyjęcia
   AUTH.gate = true;
   AUTH.busy = false;
   AUTH.first = null;
@@ -770,6 +776,8 @@ const UI = {
   noRestore: null,
   // Ustawienia
   rot: 1, mode: 'zones', anim: null, stageCap: '',
+  pvEdit: false, pvSel: null,      // ołówek na boisku: tryb zmiany i zaznaczona rola
+  lockOpen: false,                 // kłódka tylko na tym urządzeniu; po wejściu na stronę zamknięta
   // Mecze
   mfOpen: false, who: null, sub: null, morePlayer: null, more: !!lsGet('more', false),
   // Statystyki
@@ -813,11 +821,12 @@ let deferredView = false;
 function requestRender() {
   if (renderQueued) return;
   renderQueued = true;
-  queueMicrotask(() => { if (renderQueued) { renderQueued = false; renderHeader(); renderView(UI.tab); } });
+  queueMicrotask(() => { if (renderQueued) { renderQueued = false; pvCheck(); renderHeader(); renderView(UI.tab); } });
 }
 /* Rysowanie na żądanie użytkownika (zawsze, nawet gdy fokus stoi w polu) */
 function refresh() {
   renderQueued = false;
+  pvCheck();
   renderHeader();
   renderView(UI.tab, true);
 }
@@ -952,7 +961,9 @@ const ICON = {
   plus: '<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 6v22M6 17h22"/></svg>',
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
   lockClosed: '<svg viewBox="0 0 17 17" aria-hidden="true"><rect x="2.6" y="7.6" width="11.8" height="8" rx="1.6"/><path d="M5.2 7.6V5.3a3.3 3.3 0 0 1 6.6 0v2.3"/></svg>',
-  lockOpen: '<svg viewBox="0 0 17 17" aria-hidden="true"><rect x="2.6" y="7.6" width="11.8" height="8" rx="1.6"/><path d="M5.2 7.6V5.3a3.3 3.3 0 0 1 6.6 0v.4"/></svg>'
+  lockOpen: '<svg viewBox="0 0 17 17" aria-hidden="true"><rect x="2.6" y="7.6" width="11.8" height="8" rx="1.6"/><path d="M5.2 7.6V5.3a3.3 3.3 0 0 1 6.6 0v.4"/></svg>',
+  courtPencil: '<svg viewBox="0 0 17 17" aria-hidden="true"><path d="M2.8 14.2h2.9l7.8-7.8-2.9-2.9-7.8 7.8z"/><path d="M9.6 4.6l2.8 2.8"/></svg>',
+  courtCheck: '<svg viewBox="0 0 17 17" aria-hidden="true"><path d="M3.2 8.9l3.5 3.5 7.5-7.5"/></svg>'
 };
 function setPlus(btn, open, labels) {
   if (!btn) return;
@@ -1044,7 +1055,7 @@ function onHash(first) {
   if (TABS.indexOf(t) < 0 || (t === 'trener' && !isCoach())) t = 'ustawienia';
   if (AUTH.gate) t = 'login';          // tryb supabase bez zalogowanej osoby: tylko ekran logowania
   const changed = t !== UI.tab;
-  if (changed && UI.tab === 'ustawienia') stopAnim();
+  if (changed && UI.tab === 'ustawienia') { stopAnim(); UI.pvEdit = false; UI.pvSel = null; }
   if (changed) disarm();
   UI.tab = t;
   TABS.concat(['login']).forEach(x => {
@@ -1103,12 +1114,23 @@ function bindMain() {
     setTimeout(() => { if (deferredView) renderView(UI.tab); }, 0);
   });
   $('#me').addEventListener('change', e => setMe(e.target.value));
-  $('#who').addEventListener('click', e => { if (e.target.closest('[data-act="logout"]')) logout(); });
+  $('#who').addEventListener('click', e => { if (e.target.closest('[data-act="logout"]')) askLogout(); });
   window.addEventListener('hashchange', () => onHash());
   window.addEventListener('storage', e => {
     if ((e.key === LS_KEY || e.key === null) && store.mode === 'local') { loadLocal(); emitAll(); }
     if (e.key === 'me' || e.key === null) { const v = lsGet('me', ''); UI.me = typeof v === 'string' ? v : ''; requestRender(); }
     if (e.key === 'am' || e.key === null) { UI.am = lsGet('am', null); requestRender(); }
+    if (e.key === PV_KEY || e.key === null) { pvRead(); UI.pvSel = null; requestRender(); }
+    if (e.key === SK_KEY || e.key === PR_KEY || e.key === null) { rxRead(); requestRender(); }
+  });
+  document.addEventListener('keydown', e => {
+    // Esc odznacza żeton wybrany w trybie zmiany na boisku
+    if (e.key !== 'Escape' || UI.tab !== 'ustawienia' || !UI.pvEdit || !UI.pvSel) return;
+    const s = UI.pvSel;
+    UI.pvSel = null;
+    const box = $('#pvPick');
+    if (box && box.contains(document.activeElement)) UI.focus = COURT.toks[s];
+    renderView('ustawienia', true);
   });
 }
 
@@ -1131,7 +1153,75 @@ const SX = x => 15 + x * 270;
 const SY = y => 40 + y * 270;
 const f1 = n => Math.round(n * 10) / 10;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const COURT = { built: false, svg: null, toks: {}, arrows: null, zones: null, cap: null, lock: null, drag: null, lockTry: null, lastToast: 0 };
+const COURT = { built: false, svg: null, toks: {}, arrows: null, zones: null, cap: null, lock: null, edit: null, drag: null, lockTry: null, lastToast: 0 };
+
+/* --- Podgląd zmian zawodników (ołówek na boisku) ---
+   Tylko na tym urządzeniu: localStorage „podglad” = { p: { idZawodnika: rola }, base: { rola: idZawodnika } }.
+   „base” to pierwszy skład trenera, z którego powstał podgląd: gdy trener go zmieni, podgląd znika.
+   Nic z tego nie trafia do bazy ani do kopii zapasowej. */
+const PV_KEY = 'podglad';
+const PV = { p: null, base: null };
+function pvRead() {
+  PV.p = null; PV.base = null;
+  const v = lsGet(PV_KEY, null);
+  if (!isObj(v) || !isObj(v.p) || !isObj(v.base)) return;
+  const p = {}, seen = new Set();
+  for (const id of Object.keys(v.p)) {
+    const s = v.p[id];
+    if (SLOTS.indexOf(s) < 0 || seen.has(s)) return;
+    seen.add(s);
+    p[id] = s;
+  }
+  if (!seen.size) return;
+  const base = {};
+  SLOTS.forEach(s => { base[s] = typeof v.base[s] === 'string' ? v.base[s] : ''; });
+  PV.p = p; PV.base = base;
+}
+function pvDrop() {
+  PV.p = null; PV.base = null;
+  UI.pvSel = null;
+  try { localStorage.removeItem(PV_KEY); } catch (e) { /* brak */ }
+}
+/* Pierwszy skład z pominięciem usuniętych zawodników: rola -> id albo '' */
+function normLU(lu) {
+  const o = {};
+  SLOTS.forEach(s => { const id = lu && lu[s]; o[s] = typeof id === 'string' && D.players[id] ? id : ''; });
+  return o;
+}
+const sameLU = (a, b) => SLOTS.every(s => (a[s] || '') === (b[s] || ''));
+function pvLineup() {
+  const o = {};
+  SLOTS.forEach(s => { o[s] = ''; });
+  Object.keys(PV.p).forEach(id => { o[PV.p[id]] = id; });
+  return o;
+}
+/* Skład widoczny na boisku: podgląd albo pierwszy skład trenera */
+const courtLU = () => (PV.p ? pvLineup() : cfg('lineup'));
+const pvCur = () => (PV.p ? pvLineup() : normLU(cfg('lineup')));
+function pvStore(lu) {
+  const base = normLU(cfg('lineup'));
+  if (sameLU(lu, base)) { pvDrop(); return; }          // nic się nie różni: nie ma podglądu ani paska
+  const p = {};
+  SLOTS.forEach(s => { if (lu[s]) p[lu[s]] = s; });
+  PV.p = p; PV.base = base;
+  lsSet(PV_KEY, { p, base });
+}
+/* Dane drużyny są już wczytane z bazy (przed tym pusty skład nie znaczy, że trener go wyczyścił) */
+function dataReady() {
+  if (store.mode === 'local') return true;
+  if (store.mode === 'shared') return !!(store.fresh.cfg && store.fresh.players);
+  if (store.mode === 'supabase') return !!(SB.answered && SB.ses);
+  return false;
+}
+/* Trener zmienił pierwszy skład albo usunął zawodnika z podglądu: podgląd znika */
+function pvCheck() {
+  rxCheck();
+  if (!PV.p || !dataReady()) return;
+  const changed = !sameLU(PV.base, normLU(cfg('lineup'))) || Object.keys(PV.p).some(id => !D.players[id]);
+  if (!changed) return;
+  pvDrop();
+  toast('Trener zmienił pierwszy skład – podgląd wyczyszczony.');
+}
 
 function lineupInfo(R) {
   const z = {};
@@ -1145,17 +1235,113 @@ function lineupInfo(R) {
   return { z, backMB, frontMB, frontOH, backOH, sFront, server };
 }
 function validPt(c) { return Array.isArray(c) && c.length === 2 && isFinite(c[0]) && isFinite(c[1]); }
-function recvBase(R) {
+/* Pozycje przyjęcia z tabeli (bez zmian trenera) */
+function recvDefault(R) {
   const t = RECV[R];
-  const custom = cfg('receive')['R' + R] || {};
   const pos = { S: t.S.slice(), OH1: t.OH1.slice(), OH2: t.OH2.slice(), OPP: t.OPP.slice(), L: t.L.slice() };
   pos[t.MB[0]] = [t.MB[1], t.MB[2]];
+  return pos;
+}
+/* Pozycje przyjęcia zapisane dla drużyny (cfg/receive zastępuje tabelę) */
+function recvBase(R) {
+  const custom = cfg('receive')['R' + R] || {};
+  const pos = recvDefault(R);
   Object.keys(pos).forEach(s => { if (validPt(custom[s])) pos[s] = [+custom[s][0], +custom[s][1]]; });
   return pos;
 }
-function hasCustomRecv(R) {
-  const c = cfg('receive')['R' + R];
-  return isObj(c) && Object.keys(c).some(k => validPt(c[k]));
+
+/* --- Pozycje przyjęcia tylko na tym urządzeniu (kłódka) ---
+   szkic_przyjecie   (trener, tryb bez logowania): { R1: { rola: [x, y] } } – niezapisane zmiany; do bazy dopiero po zamknięciu kłódki i potwierdzeniu
+   podglad_przyjecie (zawodnik, statystyk): { R1: { pos: { rola: [x, y] }, base: '…' } } – podgląd, nigdy do bazy;
+                     base = zapisane ustawienie trenera, z którego powstał podgląd */
+const SK_KEY = 'szkic_przyjecie';
+const PR_KEY = 'podglad_przyjecie';
+const RKEYS = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'];
+const RX = { sk: {}, pr: {} };
+const lsDel = k => { try { localStorage.removeItem(k); } catch (e) { /* brak */ } };
+function rxPos(v) {
+  if (!isObj(v)) return null;
+  const o = {};
+  let n = 0;
+  Object.keys(v).forEach(s => { if (SLOTS.indexOf(s) >= 0 && validPt(v[s])) { o[s] = [+v[s][0], +v[s][1]]; n++; } });
+  return n ? o : null;
+}
+function rxRead() {
+  RX.sk = {}; RX.pr = {};
+  const sk = lsGet(SK_KEY, null), pr = lsGet(PR_KEY, null);
+  RKEYS.forEach(k => {
+    if (isObj(sk)) { const p = rxPos(sk[k]); if (p) RX.sk[k] = p; }
+    if (isObj(pr) && isObj(pr[k]) && typeof pr[k].base === 'string') { const p = rxPos(pr[k].pos); if (p) RX.pr[k] = { pos: p, base: pr[k].base }; }
+  });
+}
+function rxSave() {
+  if (Object.keys(RX.sk).length) lsSet(SK_KEY, RX.sk); else lsDel(SK_KEY);
+  if (Object.keys(RX.pr).length) lsSet(PR_KEY, RX.pr); else lsDel(PR_KEY);
+}
+function rxDrop() { RX.sk = {}; RX.pr = {}; rxSave(); }
+function samePos(a, b) {
+  const ks = Object.keys(a);
+  return ks.length === Object.keys(b).length &&
+    ks.every(s => b[s] && Math.abs(a[s][0] - b[s][0]) < 5e-4 && Math.abs(a[s][1] - b[s][1]) < 5e-4);
+}
+const recvSig = R => JSON.stringify(recvBase(R));
+/* Pozycje przyjęcia na boisku: szkic (kto może zapisywać) albo podgląd (pozostali) na zapisanym ustawieniu */
+function courtRecv(R) {
+  const k = 'R' + R;
+  const o = canEdit() ? RX.sk[k] : (RX.pr[k] && RX.pr[k].pos);
+  const pos = recvBase(R);
+  if (o) Object.keys(pos).forEach(s => { if (o[s]) pos[s] = o[s].slice(); });
+  return pos;
+}
+/* Ustawienia (R1…R6), w których szkic różni się od zapisanego */
+function skChanged() {
+  return RKEYS.filter(k => RX.sk[k] && !samePos(courtRecvFrom(RX.sk[k], +k.slice(1)), recvBase(+k.slice(1))));
+}
+function courtRecvFrom(o, R) {
+  const pos = recvBase(R);
+  Object.keys(pos).forEach(s => { if (o[s]) pos[s] = o[s].slice(); });
+  return pos;
+}
+/* Przesunięty żeton trafia do szkicu albo podglądu tego urządzenia */
+function rxMove(R, slot, pt) {
+  const k = 'R' + R;
+  const pos = courtRecv(R);
+  pos[slot] = pt;
+  const same = samePos(pos, recvBase(R));
+  if (canEdit()) {
+    if (same) delete RX.sk[k]; else RX.sk[k] = pos;
+  } else if (same) delete RX.pr[k];
+  else RX.pr[k] = { pos, base: (RX.pr[k] && RX.pr[k].base) || recvSig(R) };
+  rxSave();
+}
+/* Zapis szkicu dla drużyny: do cfg/receive idą tylko role różne od tabeli */
+function rxSaveTeam(keys) {
+  const rec = Object.assign({}, cfg('receive'));
+  delete rec.id;
+  keys.forEach(k => {
+    const R = +k.slice(1);
+    const pos = courtRecvFrom(RX.sk[k] || {}, R);
+    const def = recvDefault(R);
+    const custom = {};
+    Object.keys(pos).forEach(s => { if (!samePos({ a: pos[s] }, { a: def[s] })) custom[s] = pos[s]; });
+    if (Object.keys(custom).length) rec[k] = custom; else delete rec[k];
+    delete RX.sk[k];
+  });
+  rxSave();
+  return put('cfg', 'receive', rec);
+}
+/* Trener zapisał nowe pozycje przyjęcia: podgląd tego ustawienia znika; szkic równy zapisowi też */
+function rxCheck() {
+  if (!dataReady()) return;
+  let gone = false, ch = false;
+  Object.keys(RX.pr).forEach(k => {
+    if (RX.pr[k].base !== recvSig(+k.slice(1))) { delete RX.pr[k]; gone = true; }
+  });
+  Object.keys(RX.sk).forEach(k => {
+    if (samePos(courtRecvFrom(RX.sk[k], +k.slice(1)), recvBase(+k.slice(1)))) { delete RX.sk[k]; ch = true; }
+  });
+  if (gone || ch) rxSave();
+  if (gone) toast('Trener zmienił ustawienie przyjęcia – podgląd wyczyszczony.');
 }
 
 /* Pozycje 7 żetonów w danym trybie; „off” to żeton, którego nie ma na boisku */
@@ -1176,7 +1362,7 @@ function layoutFor(mode, R) {
     });
     pos.L = pos[info.backMB].slice();
   } else if (mode === 'recv') {
-    Object.assign(pos, recvBase(R));
+    Object.assign(pos, courtRecv(R));
     pos[info.backMB] = pos.L.slice();
   } else {
     const fr = info.sFront ? 'S' : 'OPP';
@@ -1235,7 +1421,7 @@ function arrowsSVG(lay) {
 }
 
 function slotPersonName(slot) {
-  const p = P(cfg('lineup')[slot]);
+  const p = P(courtLU()[slot]);
   return p ? pname(p) : SLOT_NAME[slot];
 }
 function rulesCheck(lay) {
@@ -1268,7 +1454,8 @@ function buildCourt() {
   let toks = '';
   SLOTS.forEach(s => {
     toks += '<g class="tok" data-slot="' + s + '" role="img" aria-label="' + esc(SLOT_NAME[s]) + '" style="transform:translate(150px,175px)">' +
-      '<circle r="19" fill="' + SLOT_COLOR[s][0] + '"/><text y="1" fill="' + SLOT_COLOR[s][1] + '">' + SLOT_ABBR[s] + '</text></g>';
+      '<circle class="fr" r="28.5"/><circle class="ring" r="24"/>' +
+      '<circle class="c" r="19" fill="' + SLOT_COLOR[s][0] + '"/><text y="1" fill="' + SLOT_COLOR[s][1] + '">' + SLOT_ABBR[s] + '</text></g>';
   });
   wrap.innerHTML =
     '<svg class="court" id="court" viewBox="0 0 300 350" role="group" aria-label="Boisko">' +
@@ -1285,13 +1472,27 @@ function buildCourt() {
     '<g class="toks">' + toks + '</g>' +
     '<text class="cap" x="150" y="334">' + CAP_DEFAULT + '</text>' +
     '</svg>' +
+    '<button type="button" id="editbtn" data-act="pvedit" aria-pressed="false"></button>' +
     '<button type="button" id="lockbtn" data-act="lock"></button>';
   COURT.svg = $('#court');
   COURT.arrows = $('.arrows', COURT.svg);
   COURT.zones = $('.zones', COURT.svg);
   COURT.cap = $('.cap', COURT.svg);
   COURT.lock = $('#lockbtn');
+  COURT.edit = $('#editbtn');
   $$('.tok', COURT.svg).forEach(g => { COURT.toks[g.dataset.slot] = g; });
+  COURT.svg.addEventListener('click', e => {
+    if (!UI.pvEdit) return;
+    const g = e.target.closest && e.target.closest('.tok');
+    if (g && !g.classList.contains('off')) pvTok(g.dataset.slot);
+  });
+  COURT.svg.addEventListener('keydown', e => {
+    if (!UI.pvEdit || (e.key !== 'Enter' && e.key !== ' ')) return;
+    const g = e.target.closest && e.target.closest('.tok');
+    if (!g || g.classList.contains('off')) return;
+    e.preventDefault();
+    pvTok(g.dataset.slot);
+  });
   COURT.svg.addEventListener('pointerdown', onCourtDown);
   COURT.svg.addEventListener('pointermove', onCourtMove);
   COURT.svg.addEventListener('pointerup', onCourtUp);
@@ -1300,7 +1501,7 @@ function buildCourt() {
   COURT.built = true;
 }
 
-const isUnlocked = () => cfg('courtlock').locked === false;
+const isUnlocked = () => UI.lockOpen;
 
 function drawCourt() {
   if (!COURT.built) buildCourt();
@@ -1308,7 +1509,9 @@ function drawCourt() {
   const lay = a ? a.lay : layoutFor(UI.mode, UI.rot);
   const checkOn = a ? a.stage === 1 : (UI.mode === 'zones' || UI.mode === 'recv');
   const rules = checkOn ? rulesCheck(lay) : { errs: [], bad: new Set() };
-  const lu = cfg('lineup');
+  const lu = courtLU();
+  const ed = UI.pvEdit;
+  if (UI.pvSel && (!ed || lay.off === UI.pvSel)) UI.pvSel = null;     // żeton zszedł z boiska (np. inny tryb)
   SLOTS.forEach(s => {
     const g = COURT.toks[s];
     const pp = lay.pos[s] || [0.5, 0.5];
@@ -1316,13 +1519,35 @@ function drawCourt() {
     const off = lay.off === s;
     g.classList.toggle('off', off);
     g.classList.toggle('err', rules.bad.has(s));
+    g.classList.toggle('sel', UI.pvSel === s);
     if (off) g.setAttribute('aria-hidden', 'true'); else g.removeAttribute('aria-hidden');
     const p = P(lu[s]);
     const txt = p && hasNum(p) ? String(p.num).slice(0, 3) : SLOT_ABBR[s];
     const t = $('text', g);
     if (t.textContent !== txt) t.textContent = txt;
-    g.setAttribute('aria-label', p ? pname(p) : SLOT_NAME[s]);
+    if (ed && !off) {
+      // tryb zmiany: żeton to przycisk wyboru (Tab, potem Enter albo Spacja)
+      g.setAttribute('role', 'button');
+      g.setAttribute('tabindex', '0');
+      g.setAttribute('aria-pressed', UI.pvSel === s ? 'true' : 'false');
+      g.setAttribute('aria-label', (p ? pname(p) + ' (' + SLOT_NAME[s] + ')' : SLOT_NAME[s] + ': nie przypisano'));
+    } else {
+      g.setAttribute('role', 'img');
+      g.removeAttribute('tabindex');
+      g.removeAttribute('aria-pressed');
+      g.setAttribute('aria-label', p ? pname(p) : SLOT_NAME[s]);
+    }
   });
+  COURT.svg.classList.toggle('pvedit', ed);
+  if (COURT.edit._on !== ed) {
+    const el = 'Zmień zawodników na boisku (tylko podgląd)';
+    COURT.edit.innerHTML = ed ? ICON.courtCheck : ICON.courtPencil;
+    COURT.edit.classList.toggle('on', ed);
+    COURT.edit.setAttribute('aria-pressed', ed ? 'true' : 'false');
+    COURT.edit.setAttribute('aria-label', el);
+    COURT.edit.title = el;
+    COURT.edit._on = ed;
+  }
   const showArrows = a ? a.arrows : UI.mode === 'recv';
   COURT.arrows.innerHTML = showArrows && !COURT.drag ? arrowsSVG(lay) : '';
   const zonesOn = !a && (UI.mode === 'zones' || UI.mode === 'serve');
@@ -1332,15 +1557,16 @@ function drawCourt() {
   COURT.cap.classList.toggle('stage', !!a);
   COURT.svg.classList.toggle('slow', !!(a && a.slow));
   const open = isUnlocked();
-  COURT.lock.hidden = !canEdit();      // kłódka i przeciąganie tylko dla trenera
-  COURT.svg.classList.toggle('dragok', UI.mode === 'recv' && open && !a && canEdit());
-  const lab = open ? 'Pozycje odblokowane, kliknij, aby zablokować' : 'Pozycje zablokowane, kliknij, aby odblokować';
-  if (COURT.lock._open !== open) {
+  // kłódka u każdego osobno; przeciąganie tylko w „Przyjęciu zagrywki”, przy otwartej kłódce i poza trybem ołówka
+  COURT.svg.classList.toggle('dragok', UI.mode === 'recv' && open && !a && !ed);
+  const lab = !open ? 'Pozycje zablokowane, kliknij, aby przesuwać'
+    : canEdit() ? 'Przesuwasz pozycje – zamknij, aby zapisać' : 'Przesuwasz pozycje u siebie (podgląd) – kliknij, aby zablokować';
+  if (COURT.lock._lab !== lab) {
     COURT.lock.innerHTML = open ? ICON.lockOpen : ICON.lockClosed;
     COURT.lock.classList.toggle('open', open);
     COURT.lock.setAttribute('aria-label', lab);
     COURT.lock.title = lab;
-    COURT.lock._open = open;
+    COURT.lock._lab = lab;
   }
   return { lay, rules };
 }
@@ -1363,7 +1589,7 @@ function setupPanelHTML(lay, rules) {
     if (!rules.errs.length) h += '<div class="rules ok">Ustawienie zgodne z przepisami.</div>';
     else h += '<div class="rules bad"><b>Błąd ustawienia</b> (zaznaczone na czerwono):<ul>' + rules.errs.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul></div>';
   }
-  if (UI.mode === 'recv' && hasCustomRecv(R) && canEdit()) h += '<button type="button" class="x" data-act="recvreset">Przywróć domyślne ustawienie przyjęcia</button>';
+  if (UI.mode === 'recv' && canEdit() && !samePos(courtRecv(R), recvDefault(R))) h += '<button type="button" class="x" data-act="recvreset">Przywróć domyślne ustawienie przyjęcia</button>';
   return h + '</div>';
 }
 
@@ -1372,6 +1598,101 @@ VIEWS.ustawienia = function () {
   const a = UI.anim;
   const rules = a && a.stage === 1 ? res.rules : (a ? { errs: [], bad: new Set() } : res.rules);
   $('#setupPanel').innerHTML = setupPanelHTML(res.lay, rules);
+  setHTML($('#pvBar'), pvBarHTML());
+  setHTML($('#pvPick'), pvPickHTML());
+};
+function setHTML(el, html) {
+  if (!el || el._html === html) return;
+  el.innerHTML = html;
+  el._html = html;
+  el.hidden = !html;
+}
+/* Pasek nad boiskiem, gdy podgląd różni się od pierwszego składu */
+function pvBarHTML() {
+  let h = '';
+  // jeden pasek dla obu podglądów (ołówek i kłódka); przycisk czyści oba
+  if (PV.p || (!canEdit() && Object.keys(RX.pr).length)) {
+    h += '<div class="pvbar"><span>Podgląd zmian – ustawienie drużyny się nie zmienia.</span>' +
+      '<button type="button" data-act="pvreset">Wróć do ustawienia trenera</button></div>';
+  }
+  const ch = canEdit() ? skChanged() : [];
+  if (ch.length) {
+    h += '<div class="pvbar sk"><span>Niezapisane zmiany przyjęcia (' + ch.join(', ') + ')</span>' +
+      '<button type="button" id="skask" data-act="skask">Zapisz albo odrzuć</button></div>';
+  }
+  return h;
+}
+/* Pod boiskiem: lista zawodników spoza boiska dla zaznaczonego żetonu */
+function pvPickHTML() {
+  if (!UI.pvEdit) return '';
+  const s = UI.pvSel;
+  if (!s) return '<p class="pvhint">Tryb zmiany: kliknij żeton, a potem drugi żeton albo zawodnika z listy.</p>';
+  const lu = courtLU();
+  const cur = P(lu[s]);
+  const q = cur ? 'Kto zamiast: ' + plabel(cur) + ' (' + SLOT_NAME[s] + ')?' : 'Kto na pozycję: ' + SLOT_NAME[s] + '?';
+  const used = new Set(SLOTS.map(x => lu[x]).filter(Boolean));
+  const bench = players().filter(p => !used.has(p.id));
+  const want = SLOT_POS[s];
+  const fit = bench.filter(p => posList(p).indexOf(want) >= 0);
+  const rest = bench.filter(p => posList(p).indexOf(want) < 0);
+  const chip = p => {
+    const ps = posList(p);
+    return '<button type="button" class="chip" data-act="pvput" data-id="' + esc(p.id) + '">' + esc(plabel(p) + (ps.length ? ' · ' + ps.join(', ') : '')) + '</button>';
+  };
+  const grp = (label, arr) => '<span class="pvg">' + esc(label) + '</span>' + arr.map(chip).join('');
+  let h = '<div class="pick pvpick" role="group" aria-label="' + esc(q) + '"><span class="q">' + esc(q) + '</span>' +
+    '<span class="pvsub">Albo kliknij drugi żeton, żeby zamienić ich miejscami.</span>';
+  if (!bench.length) h += '<span class="mut">Wszyscy zawodnicy są już na boisku.</span>';
+  else if (fit.length) h += grp(want, fit) + (rest.length ? grp('Pozostali', rest) : '');
+  else h += grp('Zawodnicy', rest);
+  return h + '<button type="button" class="x" data-act="pvcancel">Anuluj</button></div>';
+}
+/* Klik (albo Enter / Spacja) w żeton w trybie zmiany */
+function pvTok(slot) {
+  if (!UI.pvEdit) return;
+  pvCheck();
+  const a = UI.pvSel;
+  if (!a) UI.pvSel = slot;
+  else if (a === slot) UI.pvSel = null;
+  else {
+    const lu = pvCur();
+    const t = lu[a];
+    lu[a] = lu[slot];
+    lu[slot] = t;
+    UI.pvSel = null;
+    pvStore(lu);
+  }
+  renderView('ustawienia', true);
+}
+ACT.pvedit = () => {
+  UI.pvEdit = !UI.pvEdit;
+  UI.pvSel = null;
+  renderView('ustawienia', true);
+};
+ACT.pvput = el => {
+  pvCheck();
+  const s = UI.pvSel, id = el.dataset.id;
+  if (!UI.pvEdit || !s || !P(id)) return;
+  const lu = pvCur();
+  if (SLOTS.some(x => lu[x] === id)) return;
+  lu[s] = id;
+  UI.pvSel = null;
+  pvStore(lu);
+  UI.focus = COURT.toks[s];
+  renderView('ustawienia', true);
+};
+ACT.pvcancel = () => {
+  const s = UI.pvSel;
+  UI.pvSel = null;
+  if (s) UI.focus = COURT.toks[s];
+  renderView('ustawienia', true);
+};
+ACT.pvreset = () => {
+  pvDrop();
+  RX.pr = {};
+  rxSave();
+  UI.focus = '#editbtn';
+  renderView('ustawienia', true);
 };
 
 /* --- animacja „Odtwórz całą akcję” (łącznie 10,9 s) --- */
@@ -1425,14 +1746,105 @@ ACT.rot = el => { stopAnim(); UI.rot = +el.dataset.v; renderView('ustawienia', t
 ACT.mode = el => { stopAnim(); UI.mode = el.dataset.v; renderView('ustawienia', true); };
 ACT.nextrot = () => { stopAnim(); UI.rot = nextRot(UI.rot); renderView('ustawienia', true); };
 ACT.play = () => startAnim();
-ACT.lock = () => { if (canEdit()) put('cfg', 'courtlock', { locked: isUnlocked() }); };
+ACT.lock = () => {
+  if (!UI.lockOpen) { UI.lockOpen = true; renderView('ustawienia', true); return; }
+  if (canEdit() && skChanged().length) { dlgOpen('lock'); return; }      // niezapisane zmiany: najpierw potwierdzenie
+  UI.lockOpen = false;
+  renderView('ustawienia', true);
+};
+ACT.skask = () => { if (canEdit() && skChanged().length) dlgOpen('lock'); };
 ACT.recvreset = () => {
   if (!canEdit()) return;
-  const rec = Object.assign({}, cfg('receive'));
-  delete rec.id;
-  delete rec['R' + UI.rot];
-  put('cfg', 'receive', rec);
+  const R = UI.rot, k = 'R' + R;
+  if (UI.lockOpen) {               // otwarta kłódka: przywrócenie trafia do szkicu
+    const def = recvDefault(R);
+    if (samePos(def, recvBase(R))) delete RX.sk[k]; else RX.sk[k] = def;
+    rxSave();
+    renderView('ustawienia', true);
+    return;
+  }
+  dlgOpen('reset', R);             // zamknięta kłódka: pytanie i zapis od razu
 };
+
+/* --- okienko potwierdzenia (#dlg) --- */
+const DLG = { kind: '', R: 0, back: null };
+function dlgOpen(kind, R) {
+  const box = $('#dlg');
+  if (!box) return;
+  DLG.kind = kind; DLG.R = R || 0;
+  DLG.back = document.activeElement;
+  const list = kind === 'reset' ? 'R' + R : skChanged().join(', ');
+  const what = kind === 'reset' ? 'Przywrócenie domyślnego ustawienia przyjęcia: ' : 'Zmienione ustawienia: ';
+  box.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" aria-describedby="dlgL">' +
+    '<h2 id="dlgT">Wprowadzić zmiany dla całej drużyny?</h2>' +
+    '<p id="dlgL">' + what + '<b>' + esc(list) + '</b>' + (kind === 'logout' ? '. Potem nastąpi wylogowanie.' : '') + '</p>' +
+    '<div class="dlg-btns"><button type="button" class="btn primary" data-d="save">Zapisz dla drużyny</button>' +
+    '<button type="button" data-d="discard">Odrzuć zmiany</button>' +
+    (kind === 'lock' ? '<button type="button" data-d="back">Wróć do przesuwania</button>' : '') + '</div></div>';
+  box.hidden = false;
+  document.body.classList.add('dlg-on');
+  $('[data-d="save"]', box).focus();
+}
+function dlgClose() {
+  const box = $('#dlg');
+  box.hidden = true;
+  box.innerHTML = '';
+  document.body.classList.remove('dlg-on');
+  const b = DLG.back;
+  DLG.kind = ''; DLG.back = null;
+  if (b && b !== document.body && document.contains(b) && typeof b.focus === 'function') b.focus();
+  else if (COURT.lock && UI.tab === 'ustawienia') COURT.lock.focus();
+}
+async function dlgAct(d) {
+  const kind = DLG.kind;
+  if (!kind) return;
+  if (d === 'back' || d === 'esc' || (d === 'discard' && kind === 'reset')) { dlgClose(); return; }   // rezygnacja
+  if (kind === 'reset') {
+    const rec = Object.assign({}, cfg('receive'));
+    delete rec.id;
+    delete rec['R' + DLG.R];
+    delete RX.sk['R' + DLG.R];
+    rxSave();
+    dlgClose();
+    put('cfg', 'receive', rec);
+    renderView(UI.tab, true);
+    return;
+  }
+  const ch = skChanged();
+  dlgClose();
+  if (d === 'save') {
+    const w = ch.length ? rxSaveTeam(ch) : Promise.resolve(true);
+    UI.lockOpen = false;
+    renderView(UI.tab, true);
+    if (kind === 'logout') { await w; logout(); }     // zapis musi dojść do bazy przed wylogowaniem
+  } else {
+    RX.sk = {};
+    rxSave();
+    UI.lockOpen = false;
+    renderView(UI.tab, true);
+    if (kind === 'logout') logout();
+  }
+}
+function bindDialog() {
+  const box = $('#dlg');
+  if (!box) return;
+  box.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) dlgAct(b.dataset.d); });
+  box.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); dlgAct(DLG.kind === 'lock' ? 'back' : 'esc'); return; }
+    if (e.key !== 'Tab') return;
+    const bs = $$('button', box);
+    if (!bs.length) return;
+    const i = bs.indexOf(document.activeElement);
+    const n = e.shiftKey ? (i <= 0 ? bs.length - 1 : i - 1) : (i < 0 || i === bs.length - 1 ? 0 : i + 1);
+    e.preventDefault();
+    bs[n].focus();
+  });
+}
+/* Wylogowanie przy niezapisanym szkicu trenera: najpierw okienko */
+function askLogout() {
+  if (canEdit() && skChanged().length) dlgOpen('logout');
+  else logout();
+}
 
 /* --- przeciąganie żetonów (tylko „Przyjęcie zagrywki” i otwarta kłódka) --- */
 function svgPt(e) {
@@ -1445,7 +1857,7 @@ function svgPt(e) {
 }
 function onCourtDown(e) {
   const g = e.target.closest && e.target.closest('.tok');
-  if (!g || g.classList.contains('off') || UI.mode !== 'recv' || UI.anim || !canEdit()) return;
+  if (!g || g.classList.contains('off') || UI.mode !== 'recv' || UI.anim || UI.pvEdit) return;   // w trybie zmiany klik służy do wyboru
   if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
   if (!isUnlocked()) { COURT.lockTry = { x: e.clientX, y: e.clientY, id: e.pointerId }; return; }
   e.preventDefault();
@@ -1481,11 +1893,9 @@ function onCourtUp(e) {
   d.g._drag = false;
   d.g.classList.remove('drag');
   if (d.moved) {
+    // nic nie idzie od razu do bazy: trener ma szkic, pozostali podgląd na tym urządzeniu
     const r3 = n => Math.round(n * 1000) / 1000;
-    const patch = {};
-    patch['R' + UI.rot] = {};
-    patch['R' + UI.rot][d.slot] = [r3(d.x), r3(d.y)];
-    upd('cfg', 'receive', patch);
+    rxMove(UI.rot, d.slot, [r3(d.x), r3(d.y)]);
   }
   if (UI.tab === 'ustawienia') renderView('ustawienia', true);
 }
@@ -2958,7 +3368,7 @@ CHG.clogin = async el => {
   } catch (e) { toast(MSG.saveErr); }
   refresh();
 };
-ACT.logout = () => logout();
+ACT.logout = () => askLogout();
 CHG.login = async el => {
   if (!isCoach() || !ACC.list) return;
   const a = ACC.list[el.dataset.id];
@@ -3475,6 +3885,9 @@ async function importSb(obj) {
 }
 
 function boot() {
+  pvRead();
+  rxRead();
+  bindDialog();
   COLLS.forEach(c => listen(c, docs => {
     const m = {};
     docs.forEach(d => { m[d.id] = d; });
