@@ -13,9 +13,9 @@ const TYPE={trening:'Trening',mecz:'Mecz',womy:'WOMY',inne:'Inne'};
 const pct=(a,b)=>b?Math.round(a/b*100):0;
 
 /* ---------- dane ---------- */
-const S={players:[],events:[],matches:[],rivals:[],cfg:{},checks:{}};
+const S={players:[],events:[],matches:[],rivals:[],cfg:{},checks:{},clips:[]};
 let DB=null,ME=LS.get('me',''),AM=LS.get('am',null),Q='',STSEL='all';
-const KEY='druzyna-siatkowka-v1',COLS=['players','events','matches','rivals','cfg','checks'];
+const KEY='druzyna-siatkowka-v1',COLS=['players','events','matches','rivals','cfg','checks','clips'];
 const local={},lsubs={};
 function loadLocal(){try{const raw=JSON.parse(localStorage.getItem(KEY)||'{}');COLS.forEach(c=>{local[c]=new Map(Object.entries(raw[c]&&typeof raw[c]==='object'?raw[c]:{}))})}catch(e){}}
 loadLocal();
@@ -325,6 +325,101 @@ function rRivals(){
 }
 
 
+/* ---------- highlights ---------- */
+const HK=['Atak','Blok','Zagrywka','Przyjęcie','Obrona','Rozegranie','Cała akcja','Inne'];
+const HLIM=32*1048576,HLOC=300*1048576;
+let NEWH=false,HMODE='file',HF='',HBUSY=false,hLast='',AS=null,ASTATE='wait';
+const objURL={};
+const IDB={d:null,open(){return this.d??=new Promise((ok,no)=>{const r=indexedDB.open('womy-filmy',1);r.onupgradeneeded=()=>r.result.createObjectStore('v');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})},
+  async tx(m,fn){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction('v',m),q=fn(t.objectStore('v'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})},
+  put(k,b){return this.tx('readwrite',s=>s.put(b,k))},get(k){return this.tx('readonly',s=>s.get(k))},del(k){return this.tx('readwrite',s=>s.delete(k))}};
+const assetsP=(async()=>{await 0;if(window.claude&&claude.use){try{AS=await claude.use('assets')}catch(e){AS=null}}
+  await ready;ASTATE=AS?'cloud':DB?'none':'local';hNote();return AS})();
+const mb=n=>n<104858?'0,1':(n/1048576).toFixed(n<10485760?1:0).replace('.',',');
+const mLabel=m=>{const d=m.date?pd(m.date):null;return'vs '+(m.opp||'rywal')+(d&&!isNaN(d)?' · '+d.getDate()+' '+MON[d.getMonth()]:'')};
+const VT={mp4:'video/mp4',m4v:'video/x-m4v',mov:'video/quicktime',webm:'video/webm',ogv:'video/ogg','3gp':'video/3gpp',mkv:'video/x-matroska',avi:'video/x-msvideo'};
+const vType=f=>f.type||VT[(String(f.name).split('.').pop()||'').toLowerCase()]||'';
+const NOTE={wait:'Sprawdzam, gdzie zapisać film…',cloud:'Film zobaczy cała drużyna. Limit: 32 MB na film (ok. 20–40 s z telefonu). Dłuższy film dodaj jako link.',
+  local:'Film zapisze się tylko na tym urządzeniu. Żeby zobaczyła go cała drużyna, dodaj link (YouTube, Google Drive).',
+  none:'Na tym koncie nie da się wgrywać plików. Dodaj link do filmu (YouTube, Google Drive).'};
+function hNote(){const n=$('#hnote');if(!n)return;n.textContent=HMODE==='link'?'Link musi zaczynać się od https://. Film otworzy się w nowej karcie.':NOTE[ASTATE];
+  const fb=$('#hf [data-m=file]');if(fb){fb.disabled=ASTATE==='none';if(ASTATE==='none'&&HMODE==='file')setHMode('link')}}
+function setHMode(m){HMODE=m;const f=$('#hf');if(!f)return;
+  f.querySelectorAll('[data-act=hmode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+  f.querySelector('.hfrow').hidden=m!=='file';f.querySelector('.hlink').hidden=m!=='link';f.querySelector('input[name=link]').required=m==='link';
+  if(!HBUSY)$('#hsub').textContent=m==='link'?'Dodaj link':'Wgraj film';hNote()}
+function setBusy(v){HBUSY=v;const b=$('#hsub');if(b){b.disabled=v;b.textContent=v?'Wysyłanie filmu…':HMODE==='link'?'Dodaj link':'Wgraj film'}}
+function rHigh(force){
+  $('#plush').setAttribute('aria-expanded',NEWH);$('#plush').setAttribute('aria-label',NEWH?'Zamknij dodawanie filmu':'Dodaj film');
+  const hf=$('#hform');
+  if(force||hf.dataset.k!==String(NEWH)){hf.dataset.k=String(NEWH);
+    const pp=[...S.players].sort(sortP),me=pl(ME)?ME:'';
+    const ms=[...S.matches].sort((a,b)=>(b.id===AM)-(a.id===AM)||String(b.date||'').localeCompare(String(a.date||''))||(b.at||0)-(a.at||0));
+    hf.innerHTML=NEWH?`<form class="form hform" id="hf">
+      <div class="seg hmode" role="group" aria-label="Rodzaj filmu"><button type="button" data-act="hmode" data-m="file" aria-pressed="true">Plik wideo</button><button type="button" data-act="hmode" data-m="link" aria-pressed="false">Link</button></div>
+      <div class="hfrow"><label class="filebtn">Wybierz film<input type="file" accept="video/*" id="hfile"></label><span class="mut hfn" id="hfn">Nie wybrano pliku</span></div>
+      <label class="hlink" hidden>Link do filmu<input name="link" type="url" inputmode="url" placeholder="https://youtu.be/…"></label>
+      <label>Tytuł<input name="title" maxlength="80" placeholder="np. As w 3. secie"></label>
+      <label>Zawodnik<select name="player"><option value="">Cała drużyna</option>${pp.map(p=>`<option value="${esc(p.id)}"${p.id===me?' selected':''}>${esc(pShort(p.id))}</option>`).join('')}</select></label>
+      <label>Akcja<select name="kind">${HK.map(k=>`<option>${k}</option>`).join('')}</select></label>
+      <label>Mecz<select name="match"><option value="">Bez meczu</option>${ms.map(m=>`<option value="${esc(m.id)}"${m.id===AM?' selected':''}>${esc(mLabel(m))}</option>`).join('')}</select></label>
+      <button id="hsub">Wgraj film</button><button type="button" class="x" data-act="newh">Anuluj</button>
+      <p class="mut hnote" id="hnote"></p></form>`:'';
+    if(NEWH){setHMode(ASTATE==='none'?'link':HMODE);setBusy(HBUSY)}}
+  const all=[...S.clips].sort((a,b)=>(b.at||0)-(a.at||0));
+  const who=[...new Set(all.map(c=>c.player||''))].filter(id=>!id||pl(id)).sort((a,b)=>!a?1:!b?-1:sortP(pl(a),pl(b)));
+  if(HF&&!who.includes(HF))HF='';
+  const cl=all.filter(c=>!HF||HF==='_'&&!c.player||(c.player||'')===HF);
+  const chip=(v,t,n)=>`<button class="chip${HF===v?' on':''}" data-act="hfil" data-p="${esc(v)}" aria-pressed="${HF===v}">${esc(t)} <span class="mut">${n}</span></button>`;
+  const card=c=>{const own=!c.by||ME==='trener'||ME&&ME===c.by,m=S.matches.find(x=>x.id===c.match),d=new Date(c.at||0);
+    let media;
+    if(c.src==='asset'&&c.aid){const u=typeof c.url==='string'&&c.url.startsWith('/_blob/')?c.url:'/_blob/'+c.aid;media=`<video controls playsinline preload="metadata" src="${esc(u)}"></video>`}
+    else if(c.src==='local'&&c.lid)media=`<video controls playsinline preload="metadata" data-lid="${esc(c.lid)}"></video><span class="hmiss">Ten film jest zapisany tylko na urządzeniu, z którego go wgrano.</span>`;
+    else if(c.src==='link'&&/^https:\/\//i.test(c.url||'')){let h='';try{h=new URL(c.url).hostname.replace(/^www\./,'')}catch(e){}
+      media=`<a class="hlinkbox" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="rgb(255 255 255/.16)"/><path d="M19 15l15 9-15 9z" fill="#fff"/></svg><span>Otwórz film</span><small>${esc(h)}</small></a>`}
+    else media='<span class="hmiss" style="display:block">Brak filmu</span>';
+    return`<article class="card hcard"><div class="hmedia">${media}</div><div class="hbody">
+      <div class="hmeta">${c.kind?`<span class="htag">${esc(c.kind)}</span>`:''}${m?`<span>${esc(mLabel(m))}</span>`:''}</div>
+      <h3>${esc(c.title||'Film')}</h3>
+      <div class="hmeta"><b>${c.player?esc(pShort(c.player)):'Cała drużyna'}</b>${c.src==='local'?'<span>· tylko na tym urządzeniu</span>':''}</div>
+      <div class="hfoot"><span>Dodał(a): ${c.by==='trener'?'Trener':c.by?esc(pShort(c.by)):'—'} · ${d.getDate()} ${MON[d.getMonth()]}</span>${own?`<button class="x" data-act="hdel" data-id="${esc(c.id)}" data-confirm="Na pewno?">Usuń</button>`:''}</div></div></article>`};
+  const L=$('#hlist');
+  if(!L.firstElementChild)L.innerHTML='<div id="hfilt"></div><div class="cards hcards" id="hgrid"></div>';
+  const top=!all.length?'<p class="mut">Kliknij <b>+</b> w prawym górnym rogu, żeby wgrać pierwszy film z meczu: as, blok, najlepsza akcja.</p>':who.length>1?`<div class="seg hfilt" role="group" aria-label="Filtruj po zawodniku">${chip('','Wszystkie',all.length)}${who.map(id=>id?chip(id,pShort(id),all.filter(c=>c.player===id).length):chip('_','Cała drużyna',all.filter(c=>!c.player).length)).join('')}</div>`:'';
+  if(top!==hLast){hLast=top;$('#hfilt').innerHTML=top}
+  /* karty z kluczem: niezmieniona karta (np. z grającym filmem) zostaje w miejscu */
+  const g=$('#hgrid'),old=new Map([...g.children].map(e=>[e.dataset.key,e]));let prev=null;
+  for(const c of cl){const h=card(c);let e=old.get(c.id);
+    if(!e||force||HTM.get(e)!==h){const t=document.createElement('template');t.innerHTML=h;const n=t.content.firstElementChild;n.dataset.key=c.id;HTM.set(n,h);if(e)e.replaceWith(n);e=n}
+    old.delete(c.id);const want=prev?prev.nextElementSibling:g.firstElementChild;if(want!==e)g.insertBefore(e,want);prev=e}
+  old.forEach(e=>e.remove());hydrate()
+}
+const HTM=new WeakMap();
+async function hydrate(){for(const v of document.querySelectorAll('#hlist video[data-lid]')){const id=v.dataset.lid;if(v.src)continue;
+  if(!(id in objURL)){try{const b=await IDB.get(id);objURL[id]=b?URL.createObjectURL(b):''}catch(e){objURL[id]=''}}
+  if(objURL[id])v.src=objURL[id];else v.parentElement.classList.add('miss')}}
+async function upClip(f){if(HBUSY)return;
+  const row={title:String(f.get('title')||'').trim().slice(0,80),player:f.get('player')||'',kind:f.get('kind')||'',match:f.get('match')||'',by:ME||'',at:Date.now()};
+  if(HMODE==='link'){const u=String(f.get('link')||'').trim();if(!/^https:\/\/\S+$/i.test(u))return toast('Wklej link zaczynający się od https://');
+    row.src='link';row.url=u.slice(0,500);row.title||='Film';NEWH=false;HF='';await put('clips',uid(),row);toast('Dodano link do Highlights.');rHigh(true);return}
+  const file=$('#hfile')?.files?.[0];if(!file)return toast('Wybierz film z telefonu lub komputera.');
+  const ty=vType(file);if(!ty.startsWith('video/'))return toast('To nie jest plik wideo.');
+  setBusy(true);
+  try{await assetsP;
+    if(ASTATE==='none')return toast(NOTE.none);
+    const lim=ASTATE==='cloud'?HLIM:HLOC;
+    if(file.size>lim)return toast('Film ma '+mb(file.size)+' MB, a limit to '+Math.round(lim/1048576)+' MB. Skróć go w telefonie albo dodaj jako link.');
+    if(ASTATE==='cloud'){const r=await AS.upload(file.type?file:new File([file],file.name,{type:ty}));row.src='asset';row.aid=String(r.id);if(typeof r.url==='string')row.url=r.url}
+    else{const id=uid();await IDB.put(id,file);row.src='local';row.lid=id}
+    row.size=file.size;row.title||=String(file.name).replace(/\.[^.]+$/,'').slice(0,80)||'Film';
+    NEWH=false;HF='';await put('clips',uid(),row);toast('Film dodany do Highlights.');rHigh(true)}
+  catch(e){toast(e&&e.code==='unsupported_type'?String(e.message||'Ten typ pliku nie jest obsługiwany.'):e&&e.code==='quota_exceeded'?'Brak miejsca na filmy. Usuńcie starsze nagrania.':'Nie udało się wgrać filmu. Spróbuj ponownie.')}
+  finally{setBusy(false)}}
+async function delClip(id){const c=getDoc('clips',id);if(!c)return;
+  if(c.src==='asset'&&c.aid){await assetsP;if(AS){try{await AS.delete(c.aid)}catch(e){if(!(e&&e.code==='not_found'))return toast('Nie udało się usunąć filmu. Może go usunąć tylko osoba, która go wgrała, albo właściciel strony.')}}}
+  if(c.src==='local'&&c.lid){try{await IDB.del(c.lid)}catch(e){}if(objURL[c.lid])URL.revokeObjectURL(objURL[c.lid]);delete objURL[c.lid]}
+  del('clips',id);toast('Usunięto film.')}
+
 /* ---------- skład ---------- */
 const POS=['Rozgrywający','Atakujący','Przyjmujący','Środkowy','Libero','Uniwersalny'];
 const posOf=p=>Array.isArray(p?.pos)?p.pos:(p?.pos?[p.pos]:[]);
@@ -349,7 +444,7 @@ function rSquad(){
      <ul class="list">${pp.map(p=>EDITID===p.id?`<li class="prow"><input class="pnum" data-col="players" data-id="${esc(p.id)}" data-f="num" value="${esc(p.num)}" aria-label="Numer"><input data-col="players" data-id="${esc(p.id)}" data-f="name" class="pnm" value="${esc(p.name)}" aria-label="Imię i nazwisko">
      <span class="ppos" role="group" aria-label="Pozycje">${posChecks('pos-'+esc(p.id),posOf(p),` data-posid="${esc(p.id)}"`)}</span><button class="x pdel" data-act="del" data-col="players" data-id="${esc(p.id)}">Usuń</button><button class="pencil pok" data-act="editone" data-id="${esc(p.id)}" aria-pressed="true" aria-label="Zatwierdź zmiany: ${esc(pName(p.id))}" title="Zatwierdź zmiany"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></li>`:`<li class="pread"><span class="pnr">${esc(String(p.num??'').trim()||'–')}</span><span class="pnm2"><b>${esc(p.name)}</b><span class="mut">${esc(posOf(p).join(' · '))}</span></span><button class="pencil" data-act="editone" data-id="${esc(p.id)}" aria-pressed="false" aria-label="Edytuj: ${esc(pName(p.id))}" title="Edytuj zawodnika"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button></li>`).join('')||'<li class="mut">Jeszcze nikogo. Kliknij <b>+</b> obok nagłówka, żeby dodać zawodników.</li>'}</ul></div></div>
    <div class="backup"><h3>Kopia zapasowa i przenoszenie danych</h3>
-     <p class="mut">Pobierz plik z całą drużyną (skład, kalendarz, mecze, rywale) i wyślij go innym, np. na grupie. Po wczytaniu pliku ich strona będzie miała te same dane. Wpisy o tych samych nazwach zostaną nadpisane.</p>
+     <p class="mut">Pobierz plik z całą drużyną (skład, kalendarz, mecze, rywale, lista filmów bez samych nagrań) i wyślij go innym, np. na grupie. Po wczytaniu pliku ich strona będzie miała te same dane. Wpisy o tych samych nazwach zostaną nadpisane.</p>
      <div class="seg"><button data-act="export">Pobierz kopię (.json)</button><button data-act="copyjson">Kopiuj dane</button><label class="filebtn">Wczytaj kopię<input type="file" accept=".json,application/json" id="impfile"></label></div></div>`;
 }
 
@@ -362,7 +457,7 @@ function rHeader(){
   else $('#next').innerHTML='<span class="nd">Dodaj mecze w kalendarzu, a tu pojawi się odliczanie.</span>';
   const ms=$('#me');if(document.activeElement!==ms){ms.innerHTML='<option value="">— wybierz —</option>'+[...S.players].sort(sortP).map(p=>`<option value="${esc(p.id)}">${esc((p.num?'#'+p.num+' ':'')+p.name)}</option>`).join('')+'<option value="trener">Trener</option>';ms.value=ME;if(ms.value!==ME)ms.value=''}
 }
-const VIEWS={ustawienia:rCourt,mecz:rMatch,statystyki:rStats,kalendarz:rCal,rywale:rRivals,sklad:rSquad};
+const VIEWS={ustawienia:rCourt,mecz:rMatch,statystyki:rStats,highlights:rHigh,kalendarz:rCal,rywale:rRivals,sklad:rSquad};
 let view='ustawienia',pend=false;
 const render=()=>VIEWS[view]();
 function go(){const h=location.hash.slice(1);view=VIEWS[h]?h:'ustawienia';
@@ -418,6 +513,10 @@ const ACT={
   newp:()=>{NEWP=!NEWP;rSquad();if(NEWP)$('#pf input[name=num]')?.focus()},
   newe:()=>{NEWE=!NEWE;rCal();if(NEWE)$('#evf input[name=title]')?.focus()},
   newr:()=>{NEWR=!NEWR;rRivals();if(NEWR)$('#rvf input[name=name]')?.focus()},
+  newh:()=>{if(HBUSY)return;NEWH=!NEWH;rHigh()},
+  hmode:b=>setHMode(b.dataset.m),
+  hfil:b=>{HF=HF===b.dataset.p?'':b.dataset.p;rHigh()},
+  hdel:b=>delClip(b.dataset.id),
   selp:b=>{SELP=SELP===b.dataset.p?'':b.dataset.p;rMatch()},
   ps:b=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;const st=M.sets[M.sets.length-1];st.ra=st.ra||[];st.ps=st.ps||[];
     const n=nextN(st),k=b.dataset.k,v=b.dataset.v;st.ps.push({p:b.dataset.p,k,v,n});
@@ -447,6 +546,7 @@ const FORMS={
   mf:f=>{NEWM=false;SUB=null;const id=uid(),M={lu:plain(S.cfg.lineup),opp:f.get('opp').trim(),date:f.get('date')||today(),at:Date.now(),done:false,sets:[{r0:+f.get('r0'),s0:+f.get('s0'),ra:[]}]};AM=id;LS.set('am',id);put('matches',id,M)},
   nsf:f=>{const m=curMatch();if(!m)return;const M=plain(m);M.id=m.id;M.sets.push({r0:+f.get('r0'),s0:+f.get('s0'),ra:[]});Q='';saveMatch(M)},
   evf:f=>{NEWE=false;put('events',uid(),{type:f.get('type'),title:f.get('title').trim(),date:f.get('date'),time:f.get('time')||'',place:f.get('place').trim(),note:f.get('note').trim(),att:{}})},
+  hf:f=>{upClip(f)},
   rvf:f=>{NEWR=false;put('rivals',uid(),{name:f.get('name').trim(),serve:'',recv:'',att:'',plan:''})},
   pf:f=>{setTimeout(()=>$('#pf input[name=num]')?.focus(),60);const np={id:uid(),num:f.get('num').trim(),name:f.get('name').trim(),pos:f.getAll('pos')};put('players',np.id,{num:np.num,name:np.name,pos:np.pos});autoFill([...S.players,np])}
 };
@@ -454,6 +554,7 @@ main.addEventListener('toggle',e=>{if(e.target.id==='moreps')MOREPS=e.target.ope
 main.addEventListener('submit',e=>{e.preventDefault();const fn=FORMS[e.target.id];if(fn){fn(new FormData(e.target));document.activeElement?.blur?.()}});
 main.addEventListener('change',e=>{const t=e.target;
   if(t.id==='stsel'){STSEL=t.value;rStats();return}
+  if(t.id==='hfile'){const f=t.files&&t.files[0],n=$('#hfn');if(n)n.textContent=f?f.name+' · '+mb(f.size)+' MB'+(ASTATE==='cloud'&&f.size>HLIM?' (za duży, limit 32 MB)':''):'Nie wybrano pliku';return}
   if(t.id==='impfile'){const f=t.files&&t.files[0];if(!f)return;if(f.size>5e6)return toast('Plik jest za duży.');f.text().then(x=>{let o;try{o=JSON.parse(x)}catch(e){return toast('Nie da się odczytać pliku.')}importData(o)});t.value='';return}
   if(t.dataset.posid){const id=t.dataset.posid,cur=getDoc('players',id);if(!cur)return;const pos=[...main.querySelectorAll(`input[data-posid="${CSS.escape(id)}"]:checked`)].map(x=>x.value);
     const c=plain(cur);c.pos=pos;put('players',id,c);autoFill(S.players.map(p=>p.id===id?{...p,pos}:p));return}

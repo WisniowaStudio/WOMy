@@ -13,6 +13,7 @@ Strona dla szkolnej drużyny siatkarskiej, która przygotowuje się do **WOMY �
 | **Ustawienia R1–R6** | Interaktywne boisko w systemie 5-1 z libero. Przełączasz obrót i moment akcji: strefy, przyjęcie, zagrywkę i grę po przejściu. W przyjęciu przeciągasz żetony, żeby zapisać swój wariant. Przycisk „Odtwórz” animuje przejście na pozycje. |
 | **Mecze** | Jedna osoba z ławki klika „punkt dla nas” albo „punkt dla rywala”, a strona sama pilnuje obrotów. Szybki zapis: przyjęcie (błąd, pozytywne, idealne) albo zagrywka przy nazwisku, potem sposób zdobycia punktu i zawodnik i powód punktu. |
 | **Statystyki** | Side-out i break w każdym ustawieniu, bilans punktów, skuteczność po danej jakości przyjęcia, skąd biorą się punkty. Strona od razu pokazuje najsłabsze ustawienie. |
+| **Highlights** | Filmy z meczów: każdy może wgrać nagranie (w wersji na GitHubie zostaje na urządzeniu) albo dodać link do YouTube lub Google Drive. |
 | **Kalendarz** | Treningi, mecze i etapy WOMY. Każdy zaznacza „będę” albo „nie będę”, a u góry strony widać odliczanie do najbliższego meczu. |
 | **Rywale** | Notatki o drużynach: zagrywka, przyjęcie, atak i wasz plan na nich. |
 | **Skład** | Zawodnicy, numery, pozycje i ustawienie wyjściowe. Tu jest też kopia zapasowa danych. |
