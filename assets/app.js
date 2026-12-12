@@ -394,10 +394,13 @@ const canEdit = () => { const r = role(); return r === 'local' || r === 'coach';
 const canMatch = () => { const r = role(); return r === 'local' || r === 'coach' || r === 'stat'; };  // zapis meczów
 
 /* Ekran logowania */
-const AUTH = { gate: SB.on, screen: 'loading', busy: false, msg: '', info: '', first: null, created: null };
+const AUTH = { gate: SB.on, screen: 'loading', busy: false, msg: '', info: '', first: null, created: null, recovery: false, linkErr: '' };
 const AM = {
   badP: 'Zły login albo hasło.',
-  badR: 'Zły login trenera albo kod odzyskiwania.',
+  badMail: 'Wpisz poprawny adres e-mail.',
+  mailTaken: 'Ten e-mail ma już konto z innym hasłem. Wpisz inny e-mail albo użyj „Nie pamiętam hasła”.',
+  sent: 'Jeśli ten e-mail należy do trenera, za chwilę przyjdzie wiadomość z linkiem do ustawienia nowego hasła. Sprawdź też folder spam.',
+  linkBad: 'Link do zmiany hasła wygasł albo był już użyty. Wyślij nowy w „Nie pamiętam hasła”.',
   loginTaken: 'Ten login jest już zajęty. Wybierz inny (login musi być unikalny na całej stronie).',
   badLogin: 'Login może mieć od 1 do 30 znaków, bez spacji i znaków @ / \\.',
   lock: 'Za dużo prób. Spróbuj za 15 minut.',
@@ -409,7 +412,7 @@ const AM = {
   confirm: 'W Supabase jest włączone potwierdzanie e-maili. Trener musi je wyłączyć (SUPABASE.md, krok 3).',
   blocked: 'Nie da się dokończyć pierwszego logowania. Poproś trenera o „Resetuj hasło” w Panelu trenera.',
   weak: 'To hasło jest za słabe albo zbyt popularne. Wybierz inne.',
-  kicked: 'To konto nie jest już połączone z drużyną. Zawodnik loguje się znowu hasłem grupowym od trenera, a trener ustawia nowe hasło kodem odzyskiwania.'
+  kicked: 'To konto nie jest już połączone z drużyną. Zawodnik loguje się znowu hasłem grupowym od trenera, a trener zmienia hasło przez „Nie pamiętam hasła”.'
 };
 function isNetErr(e) {
   return !!e && (e.name === 'AuthRetryableFetchError' || e.status === 0 || /fetch|network|load failed/i.test(String(e.message || '')));
@@ -587,8 +590,18 @@ function gateError(msg) {
   setStat('error');
   showGate();
 }
+/* Link „Nie pamiętam hasła” z e-maila wraca na stronę z #…type=recovery albo z błędem */
+function readAuthLink() {
+  const h = String(location.hash || '').replace(/^#/, '');
+  if (!/(^|&)(type|error_code|error)=/.test(h)) return;
+  let q;
+  try { q = new URLSearchParams(h); } catch (e) { return; }
+  if (q.get('type') === 'recovery') AUTH.recovery = true;
+  if (q.get('error_code') || q.get('error')) AUTH.linkErr = AM.linkBad;
+}
 function initSupabase() {
   document.body.classList.add('sb');
+  readAuthLink();
   setStat('connecting');
   if (!(window.supabase && typeof window.supabase.createClient === 'function')) {
     gateError('Nie udało się wczytać logowania. Sprawdź internet i odśwież stronę.');
@@ -615,9 +628,12 @@ function initSupabase() {
   }, 120000);
 }
 function onAuthEvent(ev, session) {
-  if (ev === 'INITIAL_SESSION') {
+  if (ev === 'PASSWORD_RECOVERY' || (AUTH.recovery && session && (ev === 'INITIAL_SESSION' || ev === 'SIGNED_IN'))) {
     cleanAuthHash();
-    if (!session) toLoggedOut('');
+    showNewPw();
+  } else if (ev === 'INITIAL_SESSION') {
+    cleanAuthHash();
+    if (!session) { toLoggedOut(AUTH.linkErr || ''); AUTH.linkErr = ''; }
     else enterApp();
   } else if (ev === 'SIGNED_OUT') {
     if (!AUTH.gate || AUTH.screen === 'loading') toLoggedOut('');        // np. wylogowanie w innej karcie
@@ -658,6 +674,17 @@ async function enterApp() {
   sbStart();
   showGate();
 }
+/* Trener wszedł z linku z e-maila: ustawia nowe hasło, potem wchodzi do drużyny */
+function showNewPw() {
+  AUTH.recovery = true;
+  AUTH.gate = true;
+  AUTH.busy = false;
+  AUTH.msg = '';
+  AUTH.info = '';
+  goScreen('newpw');
+  setStat('login');
+  showGate();
+}
 function toLoggedOut(msg) {
   sbStop();
   SB.ses = null;
@@ -669,7 +696,7 @@ function toLoggedOut(msg) {
   Object.keys(SIGNED).forEach(k => { delete SIGNED[k]; });
   ACC.list = null;
   UI.mfOpen = false; UI.hfOpen = false; UI.hfile = null; UI.evOpen = false; UI.rvOpen = false;
-  UI.pfOpen = false; UI.luEdit = false; UI.pEdit = null; UI.watch = null; UI.assetMode = 'checking'; UI.recCode = '';
+  UI.pfOpen = false; UI.luEdit = false; UI.pEdit = null; UI.watch = null; UI.assetMode = 'checking';
   AUTH.gate = true;
   AUTH.busy = false;
   AUTH.first = null;
@@ -754,7 +781,7 @@ const UI = {
   // Skład
   pfOpen: false, pfPos: [], luEdit: false, pEdit: null,
   // Mecze tylko do odczytu (podgląd trwającego meczu), Panel trenera
-  watch: null, tpBusy: false, recCode: ''
+  watch: null, tpBusy: false
 };
 if (typeof UI.me !== 'string') UI.me = '';
 /* Kim jestem: id zawodnika, 'trener' albo ''. W trybie supabase: zalogowana osoba. */
@@ -2833,21 +2860,14 @@ function accRowHTML(p, a) {
     '<div class="acc-acts"><button type="button" class="tg" data-act="pstat" data-id="' + esc(p.id) + '" aria-pressed="' + !!a.is_stat + '">Statystyk</button>' +
     '<button type="button" class="x" data-act="preset" data-id="' + esc(p.id) + '" data-cf data-confirm="Na pewno zresetować?">Resetuj hasło</button></div></li>';
 }
-/* Kod odzyskiwania trenera: nowy kod widać tylko w tej sesji (nie trafia do localStorage) */
-function recHTML(busy) {
-  const has = !!(SB.ses && SB.ses.has_recovery);
-  let h = '<div class="form"><h4>Kod odzyskiwania</h4>' +
-    '<p class="note">Gdy zapomnisz hasła trenera, ustawisz nowe w „Nie pamiętam hasła” na ekranie logowania: swoim loginem i tym kodem.</p>';
-  if (UI.recCode) {
-    h += '<div class="tcode-row rcode"><span class="code">' + esc(UI.recCode) + '</span><button type="button" data-act="copyrec">Kopiuj</button></div>' +
-      '<p class="auth-info">Zapisz go teraz (albo zrób zdjęcie). Po wylogowaniu nie będzie go już widać.</p>';
-  } else if (!has) {
-    h += '<p class="auth-msg">Nie masz jeszcze kodu odzyskiwania. Utwórz go, żeby nie stracić dostępu do drużyny.</p>';
-  }
-  h += '<div class="fbtns"><button type="button" class="btn' + (has ? '' : ' primary') + '" data-act="newrec"' +
-    (has ? ' data-cf data-confirm="Stary kod przestanie działać. Na pewno?"' : '') + busy + '>' +
-    (has ? 'Utwórz nowy kod odzyskiwania' : 'Utwórz kod odzyskiwania') + '</button></div></div>';
-  return h;
+/* E-mail trenera: tylko do linku „Nie pamiętam hasła” (nie do logowania) */
+function mailHTML(busy) {
+  const real = SB.email && !SB.email.endsWith(PLAYER_DOMAIN);
+  return '<form id="cef" class="form"><h4>E-mail do zmiany hasła</h4>' +
+    '<p class="note">Gdy zapomnisz hasła trenera, kliknij „Nie pamiętam hasła” na ekranie logowania: link przyjdzie na ten adres. Nie służy do logowania i nikt go nie widzi.</p>' +
+    (real ? '' : '<p class="auth-msg">Nie masz jeszcze e-maila. Wpisz go, żeby nie stracić dostępu do drużyny.</p>') +
+    '<label>E-mail<input name="email" type="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" value="' + (real ? esc(SB.email) : '') + '" required></label>' +
+    '<div class="fbtns"><button type="submit" class="btn' + (real ? '' : ' primary') + '"' + busy + '>Zapisz e-mail</button></div></form>';
 }
 VIEWS.trener = function () {
   const box = $('#b-trener');
@@ -2860,7 +2880,7 @@ VIEWS.trener = function () {
   let h = '<section class="tp-sec"><h3>Drużyna</h3><div class="tp-team">' +
     '<label class="tp-name">Nazwa drużyny<input id="teamIn" data-chg="team" maxlength="60" placeholder="np. SP 12 Warszawa" value="' + esc(name) + '"></label>' +
     '<label class="tp-login">Twój login<input data-chg="clogin" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(SB.ses.login || '') + '"></label></div>' +
-    '<p class="note">Wszyscy logują się swoim loginem i własnym hasłem, bez e-maila. Zawodnik za pierwszym razem wpisuje zamiast własnego hasła hasło grupowe. Loginy są unikalne na całej stronie.</p></section>';
+    '<p class="note">Wszyscy logują się swoim loginem i własnym hasłem. Zawodnik za pierwszym razem wpisuje zamiast własnego hasła hasło grupowe. Loginy są unikalne na całej stronie.</p></section>';
 
   h += '<section class="tp-sec"><h3>Hasła</h3><div class="tp-grid">' +
     '<form id="gpf" class="form" autocomplete="off"><h4>Zmień hasło grupowe</h4>' +
@@ -2874,7 +2894,7 @@ VIEWS.trener = function () {
     '<label>Powtórz nowe hasło<input name="pw2" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label></div>' +
     '<div class="fbtns"><button type="submit" class="btn primary"' + busy + '>Zmień hasło trenera</button></div>' +
     '<p class="note">Logujesz się loginem ' + esc(SB.ses.login || '') + '.</p></form>' +
-    recHTML(busy) + '</div></section>';
+    mailHTML(busy) + '</div></section>';
 
   h += '<section class="tp-sec"><h3>Konta zawodników</h3>' +
     '<p class="note">Login nadaje się sam, gdy dodajesz zawodnika w Składzie (unikalny na całej stronie, więc czasem z inicjałem albo numerem). Podaj go zawodnikowi razem z hasłem grupowym. „Statystyk” może też zapisywać mecze. „Resetuj hasło” przywraca logowanie hasłem grupowym.</p>';
@@ -2897,20 +2917,32 @@ VIEWS.trener = function () {
 };
 
 ACT.accreload = () => loadAccounts(true);
-ACT.copyrec = () => {
-  copyText(UI.recCode).then(ok => toast(ok ? 'Skopiowano kod odzyskiwania.' : 'Nie udało się skopiować.'));
-};
-ACT.newrec = async () => {
+SUB.cef = async f => {
   if (!isCoach() || UI.tpBusy) return;
+  const email = f.email.value.trim().toLowerCase();
+  if (!okMail(email)) { toast(AM.badMail); return; }
+  if (email === SB.email) { toast('To jest już Twój e-mail.'); return; }
   UI.tpBusy = true;
   refresh();
   try {
-    const r = await rpc('set_recovery_code');
-    if (!r || !r.ok) throw r;
-    UI.recCode = r.recovery;
-    SB.ses.has_recovery = true;
-    toast('Nowy kod odzyskiwania gotowy. Zapisz go.');
-  } catch (e) { toast(MSG.saveErr); }
+    const back = /^https?:$/.test(location.protocol) ? { emailRedirectTo: location.origin + location.pathname } : {};
+    const u = await SB.client.auth.updateUser({ email }, back);
+    if (u.error) {
+      const c = u.error.code;
+      toast(c === 'email_exists' || c === 'user_already_exists' ? 'Ten e-mail ma już inne konto. Wpisz inny.'
+        : c === 'email_address_invalid' ? AM.badMail : authErr(u.error, 'Nie udało się zapisać e-maila.'));
+    } else {
+      const usr = u.data && u.data.user;
+      if (usr && String(usr.email || '').toLowerCase() === email) {
+        SB.email = email;
+        UI.noRestore = 'cef';
+        toast('E-mail zapisany. Na niego przyjdzie link, gdy zapomnisz hasła.');
+      } else {
+        UI.noRestore = 'cef';
+        toast('Sprawdź skrzynkę ' + email + ' i kliknij link, żeby potwierdzić nowy e-mail.');
+      }
+    }
+  } catch (e) { toast(AM.net); }
   UI.tpBusy = false;
   refresh();
 };
@@ -3050,9 +3082,10 @@ ACT.tdel = async () => {
 
 /* =====================================================================
    ETAP 9c: ekran logowania (tryb supabase, nikt nie jest zalogowany)
-   Trener i zawodnicy logują się tak samo: login + hasło, bez e-maila i bez kodu drużyny.
+   Trener i zawodnicy logują się tak samo: login + hasło, bez kodu drużyny.
    Login jest unikalny na całej stronie, więc sam wskazuje konto i drużynę.
-   Konta w Supabase Auth mają sztuczne adresy z losowego klucza (PLAYER_DOMAIN).
+   Konta zawodników w Supabase Auth mają sztuczne adresy z losowego klucza (PLAYER_DOMAIN).
+   Konto trenera ma jego prawdziwy e-mail, który służy tylko do linku „Nie pamiętam hasła”.
    ===================================================================== */
 function authMsgHTML() {
   return (AUTH.msg ? '<p class="auth-msg" role="alert">' + esc(AUTH.msg) + '</p>' : '') +
@@ -3081,11 +3114,13 @@ VIEWS.login = function () {
       '<div class="fbtns">' + authBtn('Zapisz hasło i wejdź') + '<button type="button" class="x" data-act="authgo" data-v="login">Anuluj</button></div></form>';
   } else if (s === 'create') {
     h += '<h2 id="h-login">Załóż drużynę</h2>' +
-      '<p class="mut">Bez e-maila. Ty logujesz się swoim loginem i hasłem trenera. Zawodnicy dostaną od Ciebie swoje loginy i hasło grupowe.</p>' + authMsgHTML() +
+      '<p class="mut">Logujesz się swoim loginem i hasłem trenera. Zawodnicy dostaną od Ciebie swoje loginy i hasło grupowe.</p>' + authMsgHTML() +
       '<form id="ltf" class="aform">' +
       '<label>Nazwa drużyny<input id="ltTeam" name="team" maxlength="60" placeholder="np. SP 12 Warszawa" required></label>' +
       '<label>Twój login<input name="login" maxlength="30" autocomplete="username" autocapitalize="off" spellcheck="false" value="Trener" required>' +
       '<small class="hint">Bez spacji. Musi być unikalny na całej stronie, np. „TrenerKowalski”.</small></label>' +
+      '<label>E-mail (tylko do zmiany hasła)<input name="email" type="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="np. trener@szkola.pl" required>' +
+      '<small class="hint">Nie służy do logowania i nikt go nie zobaczy. Wyślemy na niego link, gdy zapomnisz hasła.</small></label>' +
       '<label>Hasło trenera (min. 8 znaków)<input name="pw1" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>' +
       '<label>Powtórz hasło trenera<input name="pw2" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>' +
       '<label>Hasło grupowe dla zawodników (min. 6 znaków)<input name="group" minlength="6" maxlength="72" autocomplete="off" autocapitalize="off" spellcheck="false" required>' +
@@ -3095,23 +3130,28 @@ VIEWS.login = function () {
   } else if (s === 'created') {
     const C = AUTH.created || {};
     h += '<h2 id="h-login">Drużyna założona</h2>' +
-      '<p>Zapisz te dane albo zrób zdjęcie ekranu. <b>Kod odzyskiwania widać tylko teraz.</b> Bez niego nie ustawisz nowego hasła, gdy zapomnisz obecnego.</p>' +
+      '<p>Zapamiętaj swój login: nim logujesz się na każdym urządzeniu. Gdy zapomnisz hasła, kliknij „Nie pamiętam hasła” i wpisz swój e-mail.</p>' +
       '<dl class="created">' +
       '<dt>Twój login</dt><dd><b>' + esc(C.login) + '</b></dd>' +
-      '<dt>Kod odzyskiwania</dt><dd class="code">' + esc(C.recovery) + '</dd></dl>' +
+      '<dt>E-mail do zmiany hasła</dt><dd>' + esc(C.email) + '</dd></dl>' +
       '<p class="note">Dodaj zawodników w Składzie, a ich loginy zobaczysz w Panelu trenera. Każdemu podaj jego login i hasło grupowe.</p>' +
-      '<div class="fbtns"><button type="button" class="btn primary" data-act="authin">Zapisałem(-am), wchodzę</button>' +
+      '<div class="fbtns"><button type="button" class="btn primary" data-act="authin">Wchodzę</button>' +
       '<button type="button" data-act="copycreated">Kopiuj dane</button></div>';
   } else if (s === 'forgot') {
     h += '<h2 id="h-login">Nie pamiętam hasła</h2>' +
       '<p class="mut"><b>Zawodnik:</b> poproś trenera, żeby zresetował Twoje hasło w Panelu trenera. Potem zalogujesz się hasłem grupowym.</p>' +
-      '<p class="mut"><b>Trener:</b> wpisz kod odzyskiwania z zakładania drużyny (albo nowszy z Panelu trenera) i ustaw nowe hasło.</p>' + authMsgHTML() +
-      '<form id="lff" class="aform">' + loginField('lfLogin', 'Login trenera') +
-      '<label>Kod odzyskiwania<input name="rec" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKMN" required></label>' +
-      '<label>Nowe hasło (min. 8 znaków)<input name="pw1" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>' +
-      '<label>Powtórz nowe hasło<input name="pw2" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>' +
-      '<div class="fbtns">' + authBtn('Ustaw nowe hasło') + '</div></form>' +
+      '<p class="mut"><b>Trener:</b> wpisz e-mail podany przy zakładaniu drużyny. Wyślemy na niego link do ustawienia nowego hasła.</p>' + authMsgHTML() +
+      '<form id="lff" class="aform">' +
+      '<label>E-mail trenera<input id="lfMail" name="email" type="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" required></label>' +
+      '<div class="fbtns">' + authBtn('Wyślij link') + '</div></form>' +
       '<div class="auth-links">' + linkBtn('login', 'Wróć do logowania') + '</div>';
+  } else if (s === 'newpw') {
+    h += '<h2 id="h-login">Ustaw nowe hasło</h2>' +
+      '<p>Link z e-maila zadziałał. Wpisz nowe hasło trenera: od teraz logujesz się nim razem ze swoim loginem.</p>' + authMsgHTML() +
+      '<form id="lrf" class="aform">' +
+      '<label>Nowe hasło (min. 8 znaków)<input id="lrPw1" name="pw1" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>' +
+      '<label>Powtórz nowe hasło<input name="pw2" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>' +
+      '<div class="fbtns">' + authBtn('Zapisz hasło i wejdź') + '<button type="button" class="x" data-act="authcancelpw">Anuluj</button></div></form>';
   } else {
     h += '<h2 id="h-login">Zaloguj się</h2>' + authMsgHTML() +
       '<form id="lpf" class="aform">' + loginField('lpLogin', 'Login', 'np. Ola') +
@@ -3135,7 +3175,7 @@ async function authRun(fn) {
   if (AUTH.gate) refresh();
 }
 const say = m => { AUTH.msg = m; };
-const SCREEN_FOCUS = { login: '#lpLogin', forgot: '#lfLogin', create: '#ltTeam', first: '#lnPw1' };
+const SCREEN_FOCUS = { login: '#lpLogin', forgot: '#lfMail', create: '#ltTeam', first: '#lnPw1', newpw: '#lrPw1' };
 function goScreen(s) {
   AUTH.screen = s;
   UI.focus = SCREEN_FOCUS[s] || null;
@@ -3148,10 +3188,16 @@ ACT.authgo = el => {
 };
 ACT.authretry = () => location.reload();
 ACT.authin = () => { if (!AUTH.busy) enterApp(); };
+ACT.authcancelpw = async () => {
+  if (AUTH.busy) return;
+  AUTH.recovery = false;
+  await dropSession();
+  toLoggedOut('');
+};
 ACT.copycreated = () => {
   const C = AUTH.created;
   if (!C) return;
-  copyText('Login trenera: ' + C.login + '\nKod odzyskiwania: ' + C.recovery)
+  copyText('Login trenera: ' + C.login + '\nE-mail do zmiany hasła: ' + C.email)
     .then(ok => toast(ok ? 'Skopiowano. Zapisz to w bezpiecznym miejscu.' : 'Nie udało się skopiować.'));
 };
 /* Losowy identyfikator konta Auth (crypto.randomUUID nie zawsze jest dostępne, np. z file://) */
@@ -3163,9 +3209,22 @@ function randUuid() {
   const x = Array.from(b, v => (v + 256).toString(16).slice(1)).join('');
   return x.slice(0, 8) + '-' + x.slice(8, 12) + '-' + x.slice(12, 16) + '-' + x.slice(16, 20) + '-' + x.slice(20);
 }
-async function signUpFake(email, password) {
+const okMail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) && v.length <= 254 && !v.endsWith(PLAYER_DOMAIN);
+/* Konto Auth trenera z jego e-mailem. Gdy e-mail ma już konto (np. po usunięciu drużyny), logujemy się na nie. */
+async function signUpCoach(email, password) {
   const s = await SB.client.auth.signUp({ email, password });
-  if (s.error) { say(authErr(s.error, AM.net)); return false; }
+  if (s.error) {
+    const c = s.error.code;
+    if (c === 'user_already_exists' || c === 'email_exists') {
+      const i = await SB.client.auth.signInWithPassword({ email, password });
+      if (!i.error) return true;
+      say(AM.mailTaken);
+      return false;
+    }
+    if (c === 'email_address_invalid' || c === 'validation_failed') { say(AM.badMail); return false; }
+    say(authErr(s.error, AM.net));
+    return false;
+  }
   if (!s.data || !s.data.session) { say(AM.confirm); return false; }
   return true;
 }
@@ -3181,6 +3240,14 @@ SUB.lpf = f => {
     const r = await rpc('player_lookup', { p_login: login });
     const st = r && r.status;
     if (st === 'locked') return say(AM.lock);
+    if (st === 'coach') {
+      const c = await rpc('coach_email', { p_login: login, p_password: pw });
+      if (!c || c.status !== 'ok') return say(c && c.status === 'locked' ? AM.lock : AM.badP);
+      const s = await SB.client.auth.signInWithPassword({ email: c.email, password: pw });
+      if (s.error) return say(authErr(s.error, AM.badP));
+      UI.noRestore = 'lpf';
+      return enterApp();
+    }
     if (st === 'password') {
       const s = await SB.client.auth.signInWithPassword({ email: r.email, password: pw });
       if (s.error) return say(authErr(s.error, AM.badP));
@@ -3228,16 +3295,17 @@ SUB.lnf = f => {
 };
 /* Trener zakłada drużynę: konto Auth ze sztucznym adresem, potem drużyna w bazie */
 SUB.ltf = f => {
-  const name = f.team.value.trim(), login = f.login.value.trim(), p1 = f.pw1.value, p2 = f.pw2.value, group = f.group.value;
+  const name = f.team.value.trim(), login = f.login.value.trim(), email = f.email.value.trim().toLowerCase(), p1 = f.pw1.value, p2 = f.pw2.value, group = f.group.value;
   if (!name) { say('Wpisz nazwę drużyny.'); refresh(); return; }
   if (!/^[^\s@/\\]{1,30}$/.test(login)) { say(AM.badLogin); refresh(); return; }
+  if (!okMail(email)) { say(AM.badMail); refresh(); return; }
   if (p1.length < 8) { say(AM.pwShort); refresh(); return; }
   if (p1 !== p2) { say(AM.pwDiff); refresh(); return; }
   if (group.length < 6) { say(AM.groupShort); refresh(); return; }
   if (group === p1) { say('Hasło grupowe musi być inne niż hasło trenera.'); refresh(); return; }
   authRun(async () => {
     if (!(await rpc('login_available', { p_login: login }))) return say(AM.loginTaken);
-    if (!(await signUpFake('p-' + randUuid() + PLAYER_DOMAIN, p1))) return;
+    if (!(await signUpCoach(email, p1))) return;
     let r = null;
     try { r = await rpc('create_team', { p_name: name, p_login: login, p_group: group }); } catch (e) { r = null; }
     if (!r || !r.code) {
@@ -3246,29 +3314,44 @@ SUB.ltf = f => {
         : r && r.error === 'login' ? AM.badLogin
         : r && r.error === 'taken' ? AM.loginTaken
         : r && r.error === 'group' ? AM.groupShort
+        : r && r.error === 'member' ? 'Ten e-mail ma już drużynę. Zaloguj się swoim loginem trenera.'
+        : r && r.error === 'auth' ? AM.badMail
         : 'Nie udało się założyć drużyny. Spróbuj ponownie.');
     }
-    AUTH.created = { code: r.code, login: r.login, recovery: r.recovery };
+    AUTH.created = { code: r.code, login: r.login, email };
     UI.noRestore = 'ltf';
     goScreen('created');
   });
 };
-/* Trener nie pamięta hasła: kod odzyskiwania → nowe konto Auth → przejęcie konta trenera */
+/* Trener nie pamięta hasła: Supabase wysyła link na jego e-mail; link wraca na tę stronę (ekran „newpw”) */
 SUB.lff = f => {
-  const login = f.login.value.trim(), rec = f.rec.value, p1 = f.pw1.value, p2 = f.pw2.value;
-  if (!login || !rec.trim()) { say('Wpisz login trenera i kod odzyskiwania.'); refresh(); return; }
+  const email = f.email.value.trim().toLowerCase();
+  if (!okMail(email)) { say(AM.badMail); refresh(); return; }
+  authRun(async () => {
+    const opt = /^https?:$/.test(location.protocol) ? { redirectTo: location.origin + location.pathname } : {};
+    const r = await SB.client.auth.resetPasswordForEmail(email, opt);
+    if (r.error && (r.error.status === 429 || r.error.code === 'over_email_send_rate_limit'))
+      return say('Wysłano już dużo e-maili. Spróbuj ponownie za godzinę.');
+    if (r.error && isNetErr(r.error)) return say(AM.net);
+    if (r.error && r.error.code === 'email_address_not_authorized')
+      return say('Supabase nie może wysłać e-maila na ten adres. Właściciel projektu musi dodać go do zespołu w Supabase albo ustawić własny serwer poczty (SUPABASE.md).');
+    UI.noRestore = 'lff';
+    AUTH.info = AM.sent;          // ta sama odpowiedź dla każdego adresu: nie zdradza, kto ma konto
+  });
+};
+/* Nowe hasło trenera po kliknięciu linku z e-maila */
+SUB.lrf = f => {
+  const p1 = f.pw1.value, p2 = f.pw2.value;
   if (p1.length < 8) { say(AM.pwShort); refresh(); return; }
   if (p1 !== p2) { say(AM.pwDiff); refresh(); return; }
   authRun(async () => {
-    const r = await rpc('coach_recover', { p_login: login, p_recovery: rec });
-    if (!r || r.status !== 'ok') return say(r && r.status === 'locked' ? AM.lock : AM.badR);
-    if (!(await signUpFake(r.email, p1))) return;
-    const c = await rpc('coach_claim', { p_login: login, p_recovery: rec });
-    if (!c || c.status !== 'ok') {
-      await dropSession();
-      return say(c && c.status === 'locked' ? AM.lock : AM.badR);
+    const u = await SB.client.auth.updateUser({ password: p1 });
+    if (u.error) {
+      if (u.error.code === 'same_password') return say('Nowe hasło musi być inne niż poprzednie.');
+      return say(authErr(u.error, AM.linkBad));
     }
-    UI.noRestore = 'lff';
+    AUTH.recovery = false;
+    UI.noRestore = 'lrf';
     toast('Nowe hasło zapisane.');
     return enterApp();
   });
