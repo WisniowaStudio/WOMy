@@ -2864,10 +2864,12 @@ function accRowHTML(p, a) {
 function mailHTML(busy) {
   const real = SB.email && !SB.email.endsWith(PLAYER_DOMAIN);
   return '<form id="cef" class="form"><h4>E-mail do zmiany hasła</h4>' +
-    '<p class="note">Gdy zapomnisz hasła trenera, kliknij „Nie pamiętam hasła” na ekranie logowania: link przyjdzie na ten adres. Nie służy do logowania i nikt go nie widzi.</p>' +
     (real ? '' : '<p class="auth-msg">Nie masz jeszcze e-maila. Wpisz go, żeby nie stracić dostępu do drużyny.</p>') +
-    '<label>E-mail<input name="email" type="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" value="' + (real ? esc(SB.email) : '') + '" required></label>' +
-    '<div class="fbtns"><button type="submit" class="btn' + (real ? '' : ' primary') + '"' + busy + '>Zapisz e-mail</button></div></form>';
+    '<input name="user" autocomplete="username" value="' + esc(SB.ses.login || '') + '" hidden>' +
+    '<div class="fgrid"><label>E-mail<input name="email" type="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" value="' + (real ? esc(SB.email) : '') + '" required></label>' +
+    '<label>Obecne hasło trenera<input name="cur" type="password" maxlength="72" autocomplete="current-password" required></label></div>' +
+    '<div class="fbtns"><button type="submit" class="btn' + (real ? '' : ' primary') + '"' + busy + '>Zapisz e-mail</button></div>' +
+    '<p class="note">Gdy zapomnisz hasła trenera, kliknij „Nie pamiętam hasła” na ekranie logowania: link przyjdzie na ten adres. Nie służy do logowania i nikt go nie widzi. Zmiana działa od razu.</p></form>';
 }
 VIEWS.trener = function () {
   const box = $('#b-trener');
@@ -2919,28 +2921,25 @@ VIEWS.trener = function () {
 ACT.accreload = () => loadAccounts(true);
 SUB.cef = async f => {
   if (!isCoach() || UI.tpBusy) return;
-  const email = f.email.value.trim().toLowerCase();
+  const email = f.email.value.trim().toLowerCase(), cur = f.cur.value;
   if (!okMail(email)) { toast(AM.badMail); return; }
   if (email === SB.email) { toast('To jest już Twój e-mail.'); return; }
+  if (!cur) { toast('Wpisz obecne hasło trenera.'); return; }
   UI.tpBusy = true;
   refresh();
   try {
-    const back = /^https?:$/.test(location.protocol) ? { emailRedirectTo: location.origin + location.pathname } : {};
-    const u = await SB.client.auth.updateUser({ email }, back);
-    if (u.error) {
-      const c = u.error.code;
-      toast(c === 'email_exists' || c === 'user_already_exists' ? 'Ten e-mail ma już inne konto. Wpisz inny.'
-        : c === 'email_address_invalid' ? AM.badMail : authErr(u.error, 'Nie udało się zapisać e-maila.'));
+    // zmiana od razu w bazie, bez linku potwierdzającego (wymaga obecnego hasła)
+    const r = await rpc('set_coach_email', { p_email: email, p_password: cur });
+    const st = r && r.status;
+    if (st === 'ok') {
+      SB.email = r.email;
+      UI.noRestore = 'cef';
+      toast('E-mail zapisany. Na niego przyjdzie link, gdy zapomnisz hasła.');
+      SB.client.auth.refreshSession().catch(() => { /* niekrytyczne */ });
     } else {
-      const usr = u.data && u.data.user;
-      if (usr && String(usr.email || '').toLowerCase() === email) {
-        SB.email = email;
-        UI.noRestore = 'cef';
-        toast('E-mail zapisany. Na niego przyjdzie link, gdy zapomnisz hasła.');
-      } else {
-        UI.noRestore = 'cef';
-        toast('Sprawdź skrzynkę ' + email + ' i kliknij link, żeby potwierdzić nowy e-mail.');
-      }
+      toast(st === 'bad' ? 'Obecne hasło jest nieprawidłowe.' : st === 'locked' ? AM.lock
+        : st === 'taken' ? 'Ten e-mail ma już inne konto. Wpisz inny.' : st === 'invalid' ? AM.badMail
+        : 'Nie udało się zapisać e-maila.');
     }
   } catch (e) { toast(AM.net); }
   UI.tpBusy = false;

@@ -2,6 +2,7 @@
 -- Trener dalej loguje się loginem i hasłem. Jego konto w Supabase Auth ma prawdziwy e-mail,
 -- na który Supabase wysyła link „Nie pamiętam hasła”. Zawodnicy bez zmian (sztuczne adresy).
 -- E-mail trenera nie jest nikomu pokazywany: strona dostaje go dopiero po podaniu dobrego hasła.
+-- Zmiana e-maila w Panelu trenera działa od razu (bez linku); e-mail przychodzi tylko przy „Nie pamiętam hasła”.
 -- Wklej po plikach 001–006. Plik można wkleić ponownie bez błędu.
 
 -- Kod odzyskiwania nie jest już używany.
@@ -133,9 +134,63 @@ begin
 end
 $$;
 
+-- Trener zmienia (albo dopisuje) e-mail do zmiany hasła: od razu, bez linku potwierdzającego.
+-- Wymaga obecnego hasła trenera. Zwraca {"status": "ok", "email"} albo 'bad' (złe hasło),
+-- 'locked', 'invalid' (zły adres), 'taken' (adres ma inne konto), 'forbidden' (to nie trener).
+create or replace function public.set_coach_email(p_email text, p_password text)
+returns jsonb
+language plpgsql volatile security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  e text := lower(btrim(coalesce(p_email, '')));
+  c public.coaches%rowtype;
+  k text;
+  n int;
+  h text;
+begin
+  select * into c from public.coaches where user_id = uid;
+  if uid is null or c.id is null then
+    return jsonb_build_object('status', 'forbidden');
+  end if;
+  k := public.login_key(c.login);
+  n := public.attempts_recent(k);
+  if n >= 10 then
+    return jsonb_build_object('status', 'locked');
+  end if;
+  select encrypted_password into h from auth.users where id = uid;
+  if coalesce(h, '') = '' or extensions.crypt(coalesce(p_password, ''), h) <> h then
+    insert into public.login_attempts (key) values (k);
+    return jsonb_build_object('status', case when n + 1 >= 10 then 'locked' else 'bad' end);
+  end if;
+  if char_length(e) > 254 or e !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]{2,}$'
+     or public.key_from_email(e) is not null or e like '%@gracze.womy.app' then
+    return jsonb_build_object('status', 'invalid');
+  end if;
+  if exists (select 1 from auth.users where lower(email) = e and id <> uid) then
+    return jsonb_build_object('status', 'taken');
+  end if;
+  update auth.users
+     set email = e,
+         email_confirmed_at = coalesce(email_confirmed_at, now()),
+         email_change = '', email_change_token_new = '', email_change_token_current = '',
+         email_change_confirm_status = 0,
+         updated_at = now()
+   where id = uid;
+  update auth.identities
+     set identity_data = coalesce(identity_data, '{}'::jsonb) || jsonb_build_object('email', e),
+         updated_at = now()
+   where user_id = uid and provider = 'email';
+  return jsonb_build_object('status', 'ok', 'email', e);
+end
+$$;
+
 revoke all on function public.create_team(text, text, text) from public, anon, authenticated;
 revoke all on function public.player_lookup(text) from public, anon, authenticated;
 revoke all on function public.coach_email(text, text) from public, anon, authenticated;
 grant execute on function public.create_team(text, text, text) to authenticated;
 grant execute on function public.player_lookup(text) to anon, authenticated;
 grant execute on function public.coach_email(text, text) to anon, authenticated;
+revoke all on function public.set_coach_email(text, text) from public, anon, authenticated;
+grant execute on function public.set_coach_email(text, text) to authenticated;

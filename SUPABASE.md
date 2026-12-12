@@ -91,7 +91,8 @@ Ten klucz jest publiczny: widzi go każdy, kto otworzy stronę. Dane chronią re
 - **Zawodnik, kolejne razy:** login + własne hasło. Hasło grupowe już nie działa.
 - **Loginy są unikalne na całej stronie**, także między drużynami: login sam wskazuje konto i drużynę. Gdy „Ola” jest już zajęta, nowa zawodniczka dostaje np. „OlaN” albo „Ola2”. Trener zakładający drużynę wybiera login, którego nikt jeszcze nie ma.
 - **Zawodnik zapomniał hasła:** trener klika „Resetuj hasło” w Panelu trenera. Zawodnik loguje się znowu hasłem grupowym i ustawia nowe.
-- **Trener zapomniał hasła:** „Nie pamiętam hasła” na ekranie logowania. Trener wpisuje swój e-mail i klika link z wiadomości. Strona otworzy się na ekranie „Ustaw nowe hasło”. Link działa tylko raz i przez ograniczony czas. E-mail trener zmienia w Panelu trenera.
+- **Trener zapomniał hasła:** „Nie pamiętam hasła” na ekranie logowania. Trener wpisuje swój e-mail i klika link z wiadomości. Strona otworzy się na ekranie „Ustaw nowe hasło”. Link działa tylko raz i przez ograniczony czas. To jedyny e-mail, jaki wysyła strona.
+- **Zmiana e-maila trenera:** w Panelu trenera, z obecnym hasłem. Działa od razu, bez linku potwierdzającego.
 - **Za dużo prób:** po 10 złych hasłach (grupowych albo trenera) dla jednego loginu logowanie blokuje się na 15 minut. Po 50 złych hasłach grupowych w całej drużynie pierwsze logowania tej drużyny blokują się na 15 minut.
 - Zalogowanie przetrwa zamknięcie przeglądarki, aż do kliknięcia „Wyloguj”.
 
@@ -102,7 +103,7 @@ Ten klucz jest publiczny: widzi go każdy, kto otworzy stronę. Dane chronią re
 - **Darmowy projekt usypia się po tygodniu bez użycia.** Strona pokaże wtedy błąd połączenia. Wejdź na supabase.com, otwórz projekt i kliknij **Restore project**. Dane zostają.
 - Darmowy plan ma limity (m.in. 500 MB bazy i 1 GB plików). Filmy najlepiej dodawać jako linki (YouTube, Google Drive). Wgrane pliki mogą mieć do 50 MB.
 - Konta zawodników mają wymyślone adresy w domenie `gracze.womy.app` (np. `p-…@gracze.womy.app`). Nikt nie dostaje na nie poczty, a imię nie trafia do adresu. Jeśli przy ustawianiu hasła zawodnika pojawi się błąd o złym adresie e-mail, domenę trzeba zmienić w trzech miejscach naraz: funkcje `player_email` i `key_from_email` w `003_funkcje.sql` (potem wklej plik ponownie) oraz `PLAYER_DOMAIN` w `assets/app.js`.
-- Drużyna założona wersją z kodem odzyskiwania (trener bez e-maila): po wklejeniu `007` trener loguje się jak dotąd loginem i hasłem, a w Panelu trenera wpisuje swój e-mail w sekcji „E-mail do zmiany hasła”. Kody odzyskiwania przestają działać.
+- Drużyna założona wersją z kodem odzyskiwania (trener bez e-maila): po wklejeniu `007` trener loguje się jak dotąd loginem i hasłem, a w Panelu trenera wpisuje swój e-mail i obecne hasło w sekcji „E-mail do zmiany hasła” (zapis od razu, bez linku). Kody odzyskiwania przestają działać.
 - Po wklejeniu nowych migracji loginy, które powtarzały się w różnych drużynach, dostają numer (np. drugie „Ola” zmienia się w „Ola2”). Starsze konto zachowuje login. Nowy login widać w Panelu trenera.
 - Przy włączonym logowaniu kopię zapasową i przycisk „Wczytaj kopię” trener ma w Panelu trenera. „Wczytaj kopię” przenosi dane z wersji bez logowania do bazy drużyny (bez wgranych plików filmów).
 - „Usuń drużynę” usuwa dane, filmy i wszystkie konta, także konto trenera. Nową drużynę zakłada się od nowa przez „Załóż drużynę”.
