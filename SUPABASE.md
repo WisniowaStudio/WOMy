@@ -46,8 +46,8 @@ Konta zawodników mają wymyślone adresy zamiast prawdziwych e-maili, więc pot
 Supabase wysyła trenerowi link do zmiany hasła. Link musi wracać na stronę drużyny:
 
 1. **Authentication** → **URL Configuration**.
-2. **Site URL**: `https://nikodynn.github.io/WOMy/`
-3. **Redirect URLs** → **Add URL**: `https://nikodynn.github.io/WOMy/` i **Save**.
+2. **Site URL**: `https://wisniowastudio.github.io/WOMy/`
+3. **Redirect URLs** → **Add URL**: `https://wisniowastudio.github.io/WOMy/` i **Save**.
 
 **Wbudowana poczta Supabase** wysyła e-maile tylko na adresy osób z zespołu Twojej organizacji w Supabase i najwyżej 2 na godzinę. Gdy trenerem jest właściciel projektu Supabase, to wystarczy. Gdy trenerem jest ktoś inny, zrób jedno z dwóch:
 

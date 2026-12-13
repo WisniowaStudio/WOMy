@@ -1,6 +1,6 @@
 # Centrum drużyny siatkówki
 
-## 👉 [nikodynn.github.io/WOMy](https://nikodynn.github.io/WOMy/)
+## 👉 [wisniowastudio.github.io/WOMy](https://wisniowastudio.github.io/WOMy/)
 
 Strona naszej szkolnej drużyny siatkarskiej przed **WOMY – Warszawską Olimpiadą Młodzieży**. Działa na telefonie i komputerze. Zaloguj się loginem i hasłem od trenera.
 

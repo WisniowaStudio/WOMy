@@ -25,7 +25,7 @@
 | `SUPABASE.md` | instrukcja po polsku: założenie projektu, kolejność migracji, wyłączenie „Confirm email”, gdzie znaleźć adres i klucz, adres strony i poczta dla linku „Nie pamiętam hasła”, jak sprawdzić działanie, przejście drużyn ze starszej wersji, usypianie darmowego projektu |
 | `assets/icon.svg` | ikona 512×512: granatowy kwadrat `#123b73` z zaokrągleniem 112, na nim pomarańczowe boisko `#ef8a3a` z ciemniejszym pasem przy siatce `#e67d2e`, biała siatka u góry i żółta piłka `#ffd23f` z białą obwódką i granatowymi szwami |
 | `manifest.webmanifest` | nazwa „Centrum drużyny siatkówki”, krótka nazwa „Drużyna”, `lang` pl, `display` standalone, `start_url` i `scope` „./”, tło `#ffffff`, kolor motywu `#123b73`, ikona `assets/icon.svg` (`sizes` any) |
-| `README.md` | strona główna repozytorium, bez instrukcji: tytuł „Centrum drużyny siatkówki”, pod nim duży link do strony `https://nikodynn.github.io/WOMy/`, jedno zdanie o drużynie i WOMY z informacją, że logujemy się loginem i hasłem od trenera, tabela zakładek (krótki opis każdej), a na dole drobnym drukiem odnośniki do `SUPABASE.md` i `spec.md` |
+| `README.md` | strona główna repozytorium, bez instrukcji: tytuł „Centrum drużyny siatkówki”, pod nim duży link do strony `https://wisniowastudio.github.io/WOMy/`, jedno zdanie o drużynie i WOMY z informacją, że logujemy się loginem i hasłem od trenera, tabela zakładek (krótki opis każdej), a na dole drobnym drukiem odnośniki do `SUPABASE.md` i `spec.md` |
 | `.nojekyll` | pusty plik dla GitHub Pages |
 | `.gitignore` | pliki z promptami (`prompt*.md`, `*prompt*.md`) zostają tylko lokalnie i nie trafiają do repozytorium |
 
@@ -312,7 +312,7 @@ Od góry:
 
 ### 3.7 Stopka
 
-Linia `--line` u góry, 14 px, kolor `--mut`. Z lewej „Centrum drużyny siatkówki · przygotowania do WOMY Warszawa”, z prawej link „Kod na GitHubie” (`https://github.com/nikodynn/WOMy`, podkreślony, w kolorze tekstu). Na telefonie stopka jest tylko na ekranie Więcej i na ekranie logowania, na komputerze na każdym ekranie.
+Linia `--line` u góry, 14 px, kolor `--mut`. Z lewej „Centrum drużyny siatkówki · przygotowania do WOMY Warszawa”, z prawej link „Kod na GitHubie” (`https://github.com/WisniowaStudio/WOMy`, podkreślony, w kolorze tekstu). Na telefonie stopka jest tylko na ekranie Więcej i na ekranie logowania, na komputerze na każdym ekranie.
 
 ---
 
