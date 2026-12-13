@@ -2,68 +2,61 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#123b73">
 <meta name="color-scheme" content="light dark">
 <title>Centrum drużyny siatkówki</title>
+<script>
+/* Motyw przed pierwszym rysowaniem (bez mrugania): localStorage „motyw” = "light" | "dark", brak = Auto */
+(function () { try { var t = JSON.parse(localStorage.getItem('motyw')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {} })();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="assets/style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous" defer></script>
 <script src="assets/config.js" defer></script>
 <script src="assets/app.js" defer></script>
 </head>
-<body>
+<body data-tab="ustawienia">
 
 <header class="top">
   <div class="wrap top-in">
-    <div class="brand">
-      <h1 id="teamName">Nasza drużyna</h1>
-      <p class="sub">Centrum drużyny · cel: WOMY Warszawa</p>
-    </div>
-    <div class="cd" id="cd">
-      <p class="cd-none">Dodaj mecze w kalendarzu, a tu pojawi się odliczanie.</p>
-    </div>
-    <label class="me" id="meBox">
-      <span>Jestem</span>
-      <select id="me">
-        <option value="">— wybierz —</option>
-        <option value="trener">Trener</option>
-      </select>
-    </label>
-    <div class="top-who" id="who" hidden>
-      <span id="whoName"></span>
-      <button type="button" id="logoutTop" data-act="logout">Wyloguj</button>
-    </div>
-    <p id="stat"></p>
+    <h1 id="teamName">Nasza drużyna</h1>
+    <a class="cd cd-m" id="cd" href="#wiecej" hidden></a>
+    <a class="cd cd-d" id="cdD" href="#kalendarz" hidden></a>
+    <a class="mebtn" id="meBtn" href="#wiecej" aria-label="Jestem: nikt nie jest wybrany"><span class="av" id="meAv"></span><span class="me-nm" id="meName"></span></a>
   </div>
 </header>
 
-<nav id="tabs" aria-label="Zakładki">
+<nav id="tabs" class="tabs-d" aria-label="Zakładki">
   <div class="wrap tabs-in">
-    <a href="#ustawienia" aria-current="page">Ustawienia<span class="long">&nbsp;R1–R6</span></a>
-    <a href="#mecz">Mecze</a>
-    <a href="#statystyki">Statystyki</a>
-    <a href="#highlights">Highlights</a>
-    <a href="#kalendarz">Kalendarz</a>
-    <a href="#rywale">Rywale</a>
-    <a href="#sklad">Skład</a>
-    <a href="#trener" id="tabTrener" hidden><span class="long">Panel trenera</span><span class="short">Trener</span></a>
+    <a href="#ustawienia" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 12h16M4 8h16"/></svg>Boisko</a>
+    <a href="#mecz"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M7 10v4M16 10h2v4h-2z"/></svg><i class="live-dot" hidden></i></span>Mecze<span class="sr live-sr" hidden> (mecz w trakcie)</span></a>
+    <a href="#statystyki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M11 20V5M17 20v-6M3 20h18"/></svg>Statystyki</a>
+    <a href="#highlights"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>Filmy</a>
+    <a href="#kalendarz" class="nx"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Kalendarz</a>
+    <a href="#rywale" class="nx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg>Rywale</a>
+    <a href="#sklad" class="nx"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .7 3.2 2.6 3.5 5.5"/></svg>Skład</a>
+    <a href="#trener" class="nx" id="tabTrener" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Panel trenera</a>
+    <a href="#wiecej" class="nm"><svg viewBox="0 0 24 24" class="fill" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>Więcej</a>
   </div>
 </nav>
 
 <main id="main" class="wrap">
 
+  <div id="netbar" class="netbar" role="status" hidden></div>
+
   <section class="view" id="v-ustawienia" aria-labelledby="h-ust">
-    <h2 id="h-ust" class="sr">Ustawienia R1–R6</h2>
+    <h2 id="h-ust" class="sr">Boisko – ustawienia R1–R6</h2>
     <div class="setup">
+      <div class="rotsec" id="rotSec"></div>
       <div class="court-col">
         <div id="pvBar" hidden></div>
-        <div class="court-wrap" id="courtWrap"></div>
+        <div class="court-card"><div class="court-wrap" id="courtWrap"></div></div>
         <div id="pvPick" hidden></div>
         <ul class="legend">
           <li><i class="dot" style="background:#ffd23f"></i>Rozgrywający</li>
@@ -80,50 +73,58 @@
   <section class="view" id="v-mecz" hidden aria-labelledby="h-mecz">
     <div class="vh">
       <h2 id="h-mecz">Mecze</h2>
-      <button type="button" class="plus" id="plusm" data-act="plusm" aria-label="Dodaj nowy mecz" title="Dodaj nowy mecz" aria-expanded="false"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 6v22M6 17h22"/></svg></button>
+      <button type="button" class="btn primary addbtn" id="plusm" data-act="plusm" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nowy mecz</button>
     </div>
     <div id="b-mecz"></div>
   </section>
 
   <section class="view" id="v-statystyki" hidden aria-labelledby="stTitle">
-    <h2 id="stTitle" class="st-title">Statystyki</h2>
     <div id="b-statystyki"></div>
   </section>
 
   <section class="view" id="v-highlights" hidden aria-labelledby="h-hl">
     <div class="vh">
-      <h2 id="h-hl">Highlights</h2>
-      <button type="button" class="plus" id="plush" data-act="plush" aria-label="Dodaj film" title="Dodaj film" aria-expanded="false"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 6v22M6 17h22"/></svg></button>
+      <h2 id="h-hl">Filmy</h2>
+      <button type="button" class="btn primary addbtn" id="plush" data-act="plush" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Dodaj film</button>
     </div>
     <div id="hfWrap"></div>
     <div id="hfilt"></div>
     <div id="hgrid" class="hgrid"></div>
-    <p id="hempty" class="empty" hidden>Kliknij <b>+</b> w prawym górnym rogu, żeby wgrać pierwszy film z meczu: as, blok, najlepsza akcja.</p>
+    <p id="hempty" class="empty" hidden>Kliknij <b>Dodaj film</b>, żeby wgrać pierwszy film z meczu: as, blok, najlepsza akcja.</p>
+  </section>
+
+  <section class="view" id="v-wiecej" hidden aria-labelledby="h-wiecej">
+    <h2 id="h-wiecej" class="sr">Więcej</h2>
+    <div id="b-wiecej"></div>
   </section>
 
   <section class="view" id="v-kalendarz" hidden aria-labelledby="h-kal">
+    <a class="back" href="#wiecej"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Więcej</a>
     <div class="vh">
       <h2 id="h-kal">Kalendarz i obecność</h2>
-      <button type="button" class="plus" id="plusc" data-act="plusc" aria-label="Dodaj wydarzenie" title="Dodaj wydarzenie" aria-expanded="false"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 6v22M6 17h22"/></svg></button>
+      <button type="button" class="btn primary addbtn" id="plusc" data-act="plusc" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Dodaj wydarzenie</button>
     </div>
     <div id="b-kalendarz"></div>
   </section>
 
   <section class="view" id="v-rywale" hidden aria-labelledby="h-riv">
+    <a class="back" href="#wiecej"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Więcej</a>
     <div class="vh">
       <h2 id="h-riv">Rywale</h2>
-      <button type="button" class="plus" id="plusr" data-act="plusr" aria-label="Dodaj rywala" title="Dodaj rywala" aria-expanded="false"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 6v22M6 17h22"/></svg></button>
+      <button type="button" class="btn primary addbtn" id="plusr" data-act="plusr" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Dodaj rywala</button>
     </div>
     <div id="b-rywale"></div>
   </section>
 
   <section class="view" id="v-sklad" hidden aria-labelledby="h-sk">
-    <h2 id="h-sk">Skład i ustawienie wyjściowe</h2>
+    <a class="back" href="#wiecej"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Więcej</a>
+    <div class="vh"><h2 id="h-sk">Skład i ustawienie wyjściowe</h2></div>
     <div id="b-sklad"></div>
   </section>
 
   <section class="view" id="v-trener" hidden aria-labelledby="h-tr">
-    <h2 id="h-tr">Panel trenera</h2>
+    <a class="back" href="#wiecej"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Więcej</a>
+    <div class="vh"><h2 id="h-tr">Panel trenera</h2></div>
     <div id="b-trener"></div>
   </section>
 
@@ -139,6 +140,14 @@
     <a href="https://github.com/nikodynn/WOMy" target="_blank" rel="noopener">Kod na GitHubie</a>
   </div>
 </footer>
+
+<nav id="btabs" class="tabs-m" aria-label="Zakładki">
+  <a href="#ustawienia" aria-current="page"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 12h16M4 8h16"/></svg></span>Boisko</a>
+  <a href="#mecz"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M7 10v4M16 10h2v4h-2z"/></svg><i class="live-dot" hidden></i></span>Mecze<span class="sr live-sr" hidden> (mecz w trakcie)</span></a>
+  <a href="#statystyki"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M11 20V5M17 20v-6M3 20h18"/></svg></span>Statystyki</a>
+  <a href="#highlights"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg></span>Filmy</a>
+  <a href="#wiecej"><span class="ic"><svg viewBox="0 0 24 24" class="fill" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span>Więcej</a>
+</nav>
 
 <div id="toast" role="status" aria-live="polite"></div>
 

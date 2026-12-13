@@ -103,7 +103,7 @@ const MSG = {
    ETAP 1b: warstwa danych
    listen(kolekcja, fn) · put(k, id, dok) · upd(k, id, łata) · del(k, id)
    ===================================================================== */
-const COLLS = ['players', 'events', 'matches', 'rivals', 'cfg', 'checks', 'clips'];
+const COLLS = ['players', 'events', 'matches', 'rivals', 'cfg', 'checks', 'clips', 'comments'];
 const LS_KEY = 'druzyna-siatkowka-v1';
 
 const store = {
@@ -265,9 +265,28 @@ const STAT = {
   localOut: 'Dane zapisują się na tym urządzeniu. Przeniesiesz je kopią zapasową w zakładce Skład.',
   login: 'Zaloguj się, żeby zobaczyć dane drużyny.'
 };
+let statKey = '';
 function setStat(k) {
-  const el = $('#stat');
-  if (el) el.textContent = STAT[k] || '';
+  statKey = k || '';
+  const el = $('#stat');            // tekst stanu danych na ekranie „Więcej”
+  if (el) el.textContent = STAT[statKey] || '';
+  // błąd albo brak połączenia po 10 s: wąski żółty pasek nad treścią każdego ekranu
+  const bar = $('#netbar');
+  if (bar) {
+    const on = statKey === 'error' || statKey === 'slow';
+    bar.textContent = on ? STAT[statKey] : '';
+    bar.hidden = !on;
+  }
+}
+
+/* Motyw: localStorage „motyw” = "light" | "dark"; brak = Auto (jak w systemie).
+   Atrybut data-theme na <html> ustawia już skrypt w <head>, przed pierwszym rysowaniem. */
+const THEME_KEY = 'motyw';
+function themeGet() { const v = lsGet(THEME_KEY, ''); return v === 'light' || v === 'dark' ? v : ''; }
+function themeApply(v) {
+  const r = document.documentElement;
+  if (v === 'light' || v === 'dark') r.setAttribute('data-theme', v);
+  else r.removeAttribute('data-theme');
 }
 
 /* window.claude.use(nazwa) → obietnica z obiektem albo null; nigdy nie blokuje strony */
@@ -778,12 +797,13 @@ const UI = {
   rot: 1, mode: 'zones', anim: null, stageCap: '',
   pvEdit: false, pvSel: null,      // ołówek na boisku: tryb zmiany i zaznaczona rola
   lockOpen: false,                 // kłódka tylko na tym urządzeniu; po wejściu na stronę zamknięta
-  // Mecze
-  mfOpen: false, who: null, sub: null, morePlayer: null, more: !!lsGet('more', false),
-  // Statystyki
-  scope: '',
-  // Highlights
-  hfOpen: false, hkind: 'file', hfile: null, hbusy: false, hfilter: '', assetMode: 'checking',
+  // Mecze: mdet = id meczu z adresu #mecz/<id>, nset = otwarty formularz „Następny set”
+  mfOpen: false, who: null, sub: null, mdet: null, nset: false,
+  // Statystyki: wybrany zawodnik ('' = wszyscy, '__del' = usunięci) i mecz ('' = wszystkie), otwarta lista
+  stP: '', stM: '', stOpen: null,
+  // Highlights (Filmy); hmatch = filtr meczu po wejściu ze szczegółów meczu
+  hfOpen: false, hkind: 'file', hfile: null, hbusy: false, hfilter: '', hmatch: null, assetMode: 'checking',
+  cAll: {}, cBusy: {},             // komentarze: rozwinięte listy i wysyłanie (id filmu -> true)
   // Kalendarz, Rywale
   evOpen: false, rvOpen: false,
   // Skład
@@ -847,7 +867,8 @@ function renderView(tab, force) {
   const fn = VIEWS[tab];
   if (!root || !fn) return;
   // Gdy ktoś pisze w polu (albo edytuje zawodnika), odświeżanie czeka.
-  if (!force && (isTyping(root) || (tab === 'sklad' && UI.pEdit))) { deferredView = true; return; }
+  // Wyjątek: pole komentarza. Sekcja komentarzy odświeża się bez ruszania tego pola.
+  if (!force && ((isTyping(root) && !document.activeElement.closest('.hcom')) || (tab === 'sklad' && UI.pEdit))) { deferredView = true; return; }
   deferredView = false;
   const snap = captureUI(root);
   try { fn(root); } catch (e) { console.error(e); }
@@ -963,16 +984,34 @@ const ICON = {
   lockClosed: '<svg viewBox="0 0 17 17" aria-hidden="true"><rect x="2.6" y="7.6" width="11.8" height="8" rx="1.6"/><path d="M5.2 7.6V5.3a3.3 3.3 0 0 1 6.6 0v2.3"/></svg>',
   lockOpen: '<svg viewBox="0 0 17 17" aria-hidden="true"><rect x="2.6" y="7.6" width="11.8" height="8" rx="1.6"/><path d="M5.2 7.6V4.8a3.3 3.3 0 0 1 6.4-1.1"/></svg>',
   courtPencil: '<svg viewBox="0 0 17 17" aria-hidden="true"><path d="M2.8 14.2h2.9l7.8-7.8-2.9-2.9-7.8 7.8z"/><path d="M9.6 4.6l2.8 2.8"/></svg>',
-  courtCheck: '<svg viewBox="0 0 17 17" aria-hidden="true"><path d="M3.2 8.9l3.5 3.5 7.5-7.5"/></svg>'
+  courtCheck: '<svg viewBox="0 0 17 17" aria-hidden="true"><path d="M3.2 8.9l3.5 3.5 7.5-7.5"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 4 3H6l4-3z"/><path d="M12 13v7"/></svg>',
+  add: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  playFill: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>',
+  playSm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>',
+  chev: '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+  down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  right: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
+  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  person: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg>',
+  team: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .7 3.2 2.6 3.5 5.5"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>'
 };
-function setPlus(btn, open, labels) {
+/* Przycisk „Dodaj …” z widocznym napisem: stan rozwinięcia formularza */
+function setPlus(btn, open) {
   if (!btn) return;
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-  if (labels) {
-    const l = open ? labels[1] : labels[0];
-    btn.setAttribute('aria-label', l);
-    btn.title = open && labels[2] ? labels[2] : l;
-  }
+}
+/* Polska odmiana: 1 mecz, 2–4 mecze, 5 meczów */
+function plural(n, one, few, many) {
+  if (n === 1) return n + ' ' + one;
+  const d = n % 10, dd = n % 100;
+  return n + ' ' + (d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? few : many);
 }
 
 /* =====================================================================
@@ -992,88 +1031,123 @@ function evDisplayName(ev) {
   if (!title) return tn;
   return title.toLocaleLowerCase('pl').indexOf(tn.toLocaleLowerCase('pl')) === 0 ? title : tn + ': ' + title;
 }
+/* Odliczanie: „Dziś”, „Jutro”, „za N dni” */
+function relDays(ev) {
+  const n = daysFromToday(ev.date);
+  return n === 0 ? 'Dziś' : n === 1 ? 'Jutro' : 'za ' + n + ' dni';
+}
+const capFirst = s => s.charAt(0).toLocaleUpperCase('pl') + s.slice(1);
+function setOnce(el, html) {
+  if (el && el._html !== html) { el.innerHTML = html; el._html = html; }
+}
+/* Kim jestem: imię i nazwisko, znak w kółku ('#7', 'T', ikona) i rola z pozycjami */
+function meInfo() {
+  const id = meId();
+  if (SB.on && SB.ses) {
+    if (SB.ses.role === 'coach') return { id, name: 'Trener', av: 'T', sub: 'Trener · login ' + (SB.ses.login || '') };
+    const p = P(SB.ses.player_id);
+    const ps = posList(p);
+    return {
+      id, name: p ? pname(p) : String(SB.ses.login || ''), av: p && hasNum(p) ? '#' + p.num : '',
+      sub: (ROLE_NAME[SB.ses.role] || 'Zawodnik') + (ps.length ? ' · ' + ps.join(', ') : '')
+    };
+  }
+  if (id === 'trener') return { id, name: 'Trener', av: 'T', sub: 'Trener' };
+  const p = P(id);
+  if (p) {
+    const ps = posList(p);
+    return { id, name: pname(p), av: hasNum(p) ? '#' + p.num : '', sub: 'Zawodnik' + (ps.length ? ' · ' + ps.join(', ') : '') };
+  }
+  return { id: '', name: '', av: '', sub: '' };
+}
+function avHTML(mi) {
+  if (mi.av) return esc(String(mi.av).slice(0, 4));
+  if (mi.name) return esc(mi.name.trim().charAt(0).toLocaleUpperCase('pl'));
+  return ICON.person;
+}
 function renderHeader() {
   const nm = AUTH.gate ? 'Centrum drużyny siatkówki' : (String(cfg('team').name || '').trim() || 'Nasza drużyna');
   const h1 = $('#teamName');
-  if (h1.textContent !== nm) h1.textContent = nm;
-  renderWho();
+  if (h1.textContent !== nm) { h1.textContent = nm; h1.title = nm; }
 
-  const ev = nextEvent();
-  let html;
+  // Pigułka odliczania: telefon „WOMY za 5 dni” (otwiera Więcej), komputer pełna nazwa i data (otwiera Kalendarz)
+  const ev = AUTH.gate ? null : nextEvent();
+  const cdM = $('#cd'), cdD = $('#cdD');
+  cdM.hidden = cdD.hidden = !ev;
   if (ev) {
-    const n = daysFromToday(ev.date);
-    const big = n === 0 ? 'Dziś' : n === 1 ? 'Jutro' : 'Za ' + n + ' dni';
-    html = '<span class="big">' + esc(big) + '</span><div class="cd-txt"><div class="cd-name">' + esc(evDisplayName(ev)) +
-      '</div><div class="cd-date">' + esc(dayMon(ev.date) + (ev.time ? ' · ' + ev.time : '')) + '</div></div>';
-  } else {
-    html = '<p class="cd-none">Dodaj mecze w kalendarzu, a tu pojawi się odliczanie.</p>';
+    const rel = relDays(ev);
+    const type = TYPE_NAME[ev.type] || 'Inne';
+    setOnce(cdM, '<span class="cdp">' + esc(type) + ' <b>' + esc(rel) + '</b></span>');
+    cdM.title = evDisplayName(ev) + ' · ' + dayMon(ev.date);
+    setOnce(cdD, '<span class="cdp"><span class="cdn">' + esc(evDisplayName(ev) + ' · ' + dayMon(ev.date)) + '</span> <b>' + esc(rel) + '</b></span>');
+    cdD.title = evDisplayName(ev) + ' · ' + dayMon(ev.date) + (ev.time ? ' · ' + ev.time : '');
   }
-  const cd = $('#cd');
-  if (cd._html !== html) { cd.innerHTML = html; cd._html = html; }
 
-  if (SB.on) return;                  // w trybie supabase nie ma pola „Jestem”
-  const sel = $('#me');
-  const opts = [['', '— wybierz —']].concat(players().map(p => [p.id, plabel(p)]), [['trener', 'Trener']]);
-  const sig = JSON.stringify(opts);
-  if (sel._sig !== sig) {
-    sel.innerHTML = opts.map(o => '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>').join('');
-    sel._sig = sig;
-  }
-  const v = meId();
-  if (sel.value !== v) sel.value = v;
-}
-/* Zalogowana osoba z rolą i „Wyloguj” zamiast pola „Jestem” */
-function renderWho() {
-  if (!SB.on) return;
-  $('#meBox').hidden = true;
-  $('#tabTrener').hidden = !isCoach();
-  const box = $('#who');
-  const show = !AUTH.gate && !!SB.ses;
-  box.hidden = !show;
-  if (!show) return;
-  const r = SB.ses.role;
-  let html;
-  if (r === 'coach') html = '<b>Trener</b>';
-  else {
-    const p = P(SB.ses.player_id);
-    html = '<b>' + esc(p ? pname(p) : (SB.ses.login || '')) + '</b> · ' + esc(ROLE_NAME[r] || 'Zawodnik');
-  }
-  const nameEl = $('#whoName');
-  if (nameEl._html !== html) { nameEl.innerHTML = html; nameEl._html = html; }
+  // Znaczek osoby: otwiera „Więcej” z kontem, motywem i wylogowaniem
+  const mi = meInfo();
+  const btn = $('#meBtn');
+  btn.hidden = !!AUTH.gate;
+  setOnce($('#meAv'), avHTML(mi));
+  const nmEl = $('#meName');
+  const shown = mi.name || 'Kim jesteś?';
+  if (nmEl.textContent !== shown) nmEl.textContent = shown;
+  const lab = mi.name ? 'Jestem: ' + mi.name : 'Jestem: nikt nie jest wybrany';
+  if (btn.getAttribute('aria-label') !== lab) btn.setAttribute('aria-label', lab);
+
+  // Panel trenera w pasku (komputer) tylko dla trenera w trybie supabase
+  $('#tabTrener').hidden = !(SB.on && isCoach());
+  // Czerwona kropka przy „Mecze”, gdy trwa mecz
+  const live = !AUTH.gate && Object.values(D.matches).some(m => m && !m.done);
+  $$('.live-dot, .live-sr').forEach(el => { el.hidden = !live; });
 }
 
 /* =====================================================================
    ETAP 2d: zakładki (adres po #)
    ===================================================================== */
-const TABS = ['ustawienia', 'mecz', 'statystyki', 'highlights', 'kalendarz', 'rywale', 'sklad', 'trener'];
+const TABS = ['ustawienia', 'mecz', 'statystyki', 'highlights', 'wiecej', 'kalendarz', 'rywale', 'sklad', 'trener'];
+const MORE_TABS = ['wiecej', 'kalendarz', 'rywale', 'sklad', 'trener'];   // na telefonie aktywne jest „Więcej”
 function go(tab) {
   if (location.hash === '#' + tab) onHash();
   else location.hash = tab;
 }
+/* Zmiana adresu bez nowego wpisu w historii (np. powrót do listy po usuniętym meczu) */
+function replaceHash(h) {
+  try { history.replaceState(null, '', '#' + h); } catch (e) { location.replace('#' + h); return; }
+  onHash();
+}
 function onHash(first) {
-  let t = (location.hash || '').slice(1);
+  const raw = (location.hash || '').slice(1);
+  const cut = raw.indexOf('/');
+  let t = cut >= 0 ? raw.slice(0, cut) : raw;
+  let sub = cut >= 0 ? raw.slice(cut + 1) : '';
+  try { sub = decodeURIComponent(sub); } catch (e) { sub = ''; }
   if (TABS.indexOf(t) < 0 || (t === 'trener' && !isCoach())) t = 'ustawienia';
   if (AUTH.gate) t = 'login';          // tryb supabase bez zalogowanej osoby: tylko ekran logowania
+  const mdet = t === 'mecz' && ID_RE.test(sub) ? sub : null;
   const changed = t !== UI.tab;
+  const moved = changed || mdet !== UI.mdet;
   if (changed && UI.tab === 'ustawienia') { stopAnim(); UI.pvEdit = false; UI.pvSel = null; }
-  if (changed) disarm();
+  if (changed && UI.tab === 'highlights') UI.hmatch = null;      // filtr meczu tylko na czas wejścia ze szczegółów
+  if (changed) { disarm(); UI.stOpen = null; }
   UI.tab = t;
+  UI.mdet = mdet;
+  document.body.dataset.tab = t;
   TABS.concat(['login']).forEach(x => {
     const sec = $('#v-' + x);
     if (sec) sec.hidden = x !== t;
-    const a = $('#tabs a[href="#' + x + '"]');
-    if (a) { if (x === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  });
+  $$('#tabs a, #btabs a').forEach(a => {
+    const h = (a.getAttribute('href') || '').slice(1);
+    const on = h === t || (h === 'wiecej' && MORE_TABS.indexOf(t) >= 0);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   refresh();
-  if (changed && !first) {
-    const top = $('header.top').offsetHeight;
-    if (window.scrollY > top) window.scrollTo({ top, behavior: reduceMotion() ? 'auto' : 'smooth' });
-  }
+  if (moved && !first) window.scrollTo({ top: 0, behavior: 'auto' });
   scrollTabIntoView();
 }
 function scrollTabIntoView() {
   const box = $('#tabs .tabs-in');
-  const a = $('#tabs a[aria-current="page"]');
+  const a = $$('#tabs a[aria-current="page"]').find(x => x.offsetParent !== null);
   if (!box || !a || box.scrollWidth <= box.clientWidth) return;
   const r = a.getBoundingClientRect(), c = box.getBoundingClientRect();
   if (r.left < c.left) box.scrollLeft += r.left - c.left - 12;
@@ -1103,25 +1177,38 @@ function bindMain() {
   main.addEventListener('submit', e => {
     e.preventDefault();
     const f = e.target;
-    if (f && SUB[f.id]) SUB[f.id](f, e);
+    const k = f && (f.id || f.dataset.sub);
+    if (k && SUB[k]) SUB[k](f, e);
   });
-  main.addEventListener('toggle', e => {
-    const d = e.target;
-    if (d && d.tagName === 'DETAILS' && d.dataset.k === 'more') { UI.more = d.open; lsSet('more', UI.more); }
+  main.addEventListener('input', e => {
+    const el = e.target;
+    if (el && el.classList && el.classList.contains('hcin')) hcomBtn(el.form);
+  });
+  // film: po starcie znika duże kółko odtwarzania
+  main.addEventListener('play', e => {
+    const w = e.target && e.target.closest && e.target.closest('.hwin');
+    if (w) w.classList.add('started');
   }, true);
   document.addEventListener('focusout', () => {
     if (!deferredView) return;
     setTimeout(() => { if (deferredView) renderView(UI.tab); }, 0);
   });
-  $('#me').addEventListener('change', e => setMe(e.target.value));
-  $('#who').addEventListener('click', e => { if (e.target.closest('[data-act="logout"]')) logout(); });
   window.addEventListener('hashchange', () => onHash());
   window.addEventListener('storage', e => {
     if ((e.key === LS_KEY || e.key === null) && store.mode === 'local') { loadLocal(); emitAll(); }
     if (e.key === 'me' || e.key === null) { const v = lsGet('me', ''); UI.me = typeof v === 'string' ? v : ''; requestRender(); }
     if (e.key === 'am' || e.key === null) { UI.am = lsGet('am', null); requestRender(); }
     if (e.key === PV_KEY || e.key === null) { pvRead(); UI.pvSel = null; requestRender(); }
+    if (e.key === THEME_KEY || e.key === null) { themeApply(themeGet()); requestRender(); }
   });
+  // Statystyki: kliknięcie obok rozwiniętej listy ją zamyka
+  document.addEventListener('click', e => {
+    if (!UI.stOpen || UI.tab !== 'statystyki') return;
+    if (e.target.closest && e.target.closest('.picks')) return;
+    UI.stOpen = null;
+    renderView('statystyki', true);
+  });
+  document.addEventListener('keydown', pickKeys);
   document.addEventListener('keydown', e => {
     // Esc odznacza żeton wybrany w trybie zmiany na boisku
     if (e.key !== 'Escape' || UI.tab !== 'ustawienia' || !UI.pvEdit || !UI.pvSel) return;
@@ -1146,7 +1233,7 @@ const RECV = {
   3: { S: [0.64, 0.413], OH1: [0.16, 0.68], MB: ['MB2', 0.94, 0.502], OPP: [0.50, 0.884], OH2: [0.69, 0.706], L: [0.43, 0.733] },
   2: { S: [0.87, 0.413], OH1: [0.24, 0.689], MB: ['MB1', 0.08, 0.537], OPP: [0.375, 0.81], OH2: [0.53, 0.751], L: [0.80, 0.769] }
 };
-const MODES = [['zones', 'Strefy (formalnie)'], ['recv', 'Przyjęcie zagrywki'], ['serve', 'Nasza zagrywka'], ['play', 'Gra po przejściu']];
+const MODES = [['zones', 'Strefy'], ['recv', 'Przyjęcie zagrywki'], ['serve', 'Nasza zagrywka'], ['play', 'Gra po przejściu']];
 const CAP_DEFAULT = 'Linia końcowa i pole zagrywki';
 const SX = x => 15 + x * 270;
 const SY = y => 40 + y * 270;
@@ -1497,32 +1584,34 @@ function drawCourt() {
   return { lay, rules };
 }
 
+function rotSegHTML() {
+  return '<span class="lab" id="rotLab">Ustawienie</span><div class="seg rots" role="group" aria-labelledby="rotLab">' +
+    ROT_ORDER.map(r => '<button type="button" data-act="rot" data-v="' + r + '" aria-pressed="' + (r === UI.rot) + '">R' + r + '</button>').join('') + '</div>';
+}
 function setupPanelHTML(lay, rules) {
   const R = UI.rot;
-  const chipsR = ROT_ORDER.map(r => '<button type="button" class="chip" data-act="rot" data-v="' + r + '" aria-pressed="' + (r === R) + '">R' + r + '</button>').join('');
   const chipsM = MODES.map(m => '<button type="button" class="chip" data-act="mode" data-v="' + m[0] + '" aria-pressed="' + (m[0] === UI.mode) + '">' + m[1] + '</button>').join('');
   const who = z => esc(slotPersonName(lay.zoneSlot[z]));
-  let h = '<div class="grp"><span class="lab">Ustawienie</span><div class="chips">' + chipsR + '</div></div>' +
-    '<div class="grp"><span class="lab">Moment akcji</span><div class="chips">' + chipsM + '</div></div>' +
-    '<div class="pbtns"><div class="withcap"><button type="button" data-act="play">Odtwórz całą akcję</button>' +
-    '<small>przyjęcie → rozegranie → atak → powrót</small></div>' +
-    '<button type="button" data-act="nextrot">Następny obrót</button></div>' +
-    '<hr><div class="info"><h3>R' + R + ' · rozgrywający w strefie ' + R + '</h3><dl>' +
-    '<dt>Przód 4–3–2</dt><dd>' + who(4) + ' · ' + who(3) + ' · ' + who(2) + '</dd>' +
-    '<dt>Tył 5–6–1</dt><dd>' + who(5) + ' · ' + who(6) + ' · ' + who(1) + '</dd>' +
+  let h = '<div class="grp"><span class="lab" id="modeLab">Moment akcji</span><div class="pills" role="group" aria-labelledby="modeLab">' + chipsM + '</div></div>' +
+    '<div class="pbtns"><button type="button" class="primary" data-act="play" title="przyjęcie → rozegranie → atak → powrót">' + ICON.playFill + 'Odtwórz akcję</button>' +
+    '<button type="button" data-act="nextrot">Następny obrót →</button></div>' +
+    '<section class="card info" aria-labelledby="infoH"><h3 id="infoH">R' + R + ' · rozgrywający w strefie ' + R + '</h3><dl>' +
+    '<dt>Przód</dt><dd>' + who(4) + ' · ' + who(3) + ' · ' + who(2) + '</dd>' +
+    '<dt>Tył</dt><dd>' + who(5) + ' · ' + who(6) + ' · ' + who(1) + '</dd>' +
     '<dt>Zagrywa</dt><dd>' + esc(slotPersonName(lay.info.server)) + '</dd></dl>';
   if (UI.mode === 'zones' || UI.mode === 'recv') {
-    if (!rules.errs.length) h += '<div class="rules ok">Ustawienie zgodne z przepisami.</div>';
+    if (!rules.errs.length) h += '<div class="rules ok">' + ICON.ok + 'Ustawienie zgodne z przepisami.</div>';
     else h += '<div class="rules bad"><b>Błąd ustawienia</b> (zaznaczone na czerwono):<ul>' + rules.errs.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul></div>';
   }
   if (UI.mode === 'recv' && !samePos(courtRecv(R), recvDefault(R))) h += '<button type="button" class="x" data-act="recvreset">Przywróć domyślne ustawienie przyjęcia</button>';
-  return h + '</div>';
+  return h + '</section>';
 }
 
 VIEWS.ustawienia = function () {
   const res = drawCourt();
   const a = UI.anim;
   const rules = a && a.stage === 1 ? res.rules : (a ? { errs: [], bad: new Set() } : res.rules);
+  setOnce($('#rotSec'), rotSegHTML());
   $('#setupPanel').innerHTML = setupPanelHTML(res.lay, rules);
   setHTML($('#pvBar'), pvBarHTML());
   setHTML($('#pvPick'), pvPickHTML());
@@ -1736,21 +1825,22 @@ function onCourtUp(e) {
    ===================================================================== */
 const strip = d => { const o = clone(d) || {}; delete o.id; return o; };
 const REC_Q = { neg: '-', poz: '+', perf: '#' };
-const KIND_NAME = { rec: 'Przyjęcie', att: 'Atak', blk: 'Blok', srv: 'Zagrywka' };
+const KIND_NAME = { rec: 'Przyjęcie', att: 'Atak', blk: 'Blok', srv: 'Zagrywka', def: 'Obrona' };
 const VAL_NAME = {
   rec: { neg: 'Błąd', poz: 'Pozytywne', perf: 'Idealne' },
   att: { '+': '+1', '0': '0', '-': MINUS + '1' },
   blk: { pkt: 'Punktowy' },
-  srv: { err: 'Błąd', poz: 'Pozytywna', as: 'As' }
+  srv: { err: 'Błąd', poz: 'Pozytywna', as: 'As' },
+  def: { pkt: '' }
 };
-const WHY_US = ['Atak', 'Blok', 'As', 'Błąd rywala'];
-const WHY_THEM = ['Błąd zagrywki', 'Błąd ataku', 'Zablokowani', 'Złe przyjęcie', 'Atak rywala', 'Inny błąd'];
+/* Przyciski z panelem „kto?”. mid = sekcja „2. W trakcie akcji” (bez punktu, bez „Bez zawodnika”) */
 const WHO = {
   att: { label: 'Atak', k: 'att', v: '+' },
   blk: { label: 'Blok', k: 'blk', v: 'pkt' },
   atte: { label: 'Błąd ataku', k: 'att', v: '-', alt: 'Błąd ataku' },
   attb: { label: 'Zablokowani', k: 'att', v: '-', alt: 'Zablokowani' },
-  att0: { label: 'Atak w grze (0)', k: 'att', v: '0' }
+  att0: { label: 'Atak w grze', k: 'att', v: '0', mid: true },
+  def: { label: 'Obrona', k: 'def', v: 'pkt', mid: true }
 };
 const MISSING_ROLES = 'Przypisz zawodników do ról w zakładce Skład, żeby strona wiedziała, kto jest na boisku (obwódka) i kto zagrywa.';
 
@@ -1779,12 +1869,18 @@ function lastN(set) {
 }
 function lastPointN(set) { const ra = arr(set.ra); return ra.length ? +ra[ra.length - 1].n || 0 : 0; }
 function rallyPs(set) { const ln = lastPointN(set); return arr(set.ps).filter(x => (+x.n || 0) > ln); }
-function matchResult(m) {
+/* Wynik w setach z listy setów: [wygrane, przegrane] */
+function setsResult(list) {
   let w = 0, l = 0;
-  setsOf(m).forEach(s => { const sc = setScore(s); if (sc[0] > sc[1]) w++; else if (sc[1] > sc[0]) l++; });
+  list.forEach(s => { const sc = setScore(s); if (sc[0] > sc[1]) w++; else if (sc[1] > sc[0]) l++; });
   return [w, l];
 }
+const matchResult = m => setsResult(setsOf(m));
+/* W trwającym meczu w setach liczą się tylko sety skończone (bez bieżącego) */
+const liveResult = m => setsResult(setsOf(m).slice(0, -1));
+const resCls = r => (r[0] > r[1] ? ' win' : r[0] < r[1] ? ' loss' : '');
 const setsTxt = list => list.map(s => setScore(s).join(':')).join(', ');
+const matchDate = m => dayMon(m.date) || String(m.date || '');
 function byMatchDesc(a, b) {
   const x = (a.date || '') + String(a.at || 0).padStart(15, '0');
   const y = (b.date || '') + String(b.at || 0).padStart(15, '0');
@@ -1795,7 +1891,7 @@ function activeMatch() {
   const m = UI.am && D.matches[UI.am];
   return m && !m.done ? m : null;
 }
-function psTxt(x) { return (KIND_NAME[x.k] || '') + ' ' + ((VAL_NAME[x.k] || {})[x.v] || ''); }
+function psTxt(x) { return ((KIND_NAME[x.k] || '') + ' ' + ((VAL_NAME[x.k] || {})[x.v] || '')).trim(); }
 function autoPoint(k, v, alt) {
   if (k === 'rec' && v === 'neg') return { w: 0, y: 'Złe przyjęcie' };
   if (k === 'srv' && v === 'as') return { w: 1, y: 'As' };
@@ -1803,9 +1899,14 @@ function autoPoint(k, v, alt) {
   if (k === 'att' && v === '+') return { w: 1, y: 'Atak' };
   if (k === 'att' && v === '-') return { w: 0, y: alt || 'Błąd ataku' };
   if (k === 'blk' && v === 'pkt') return { w: 1, y: 'Blok' };
-  return null;
+  return null;                         // atak w grze (0), pozytywne przyjęcie, obrona: bez punktu
 }
-const isLiberoIn = (m, id) => (m.lu || {}).L === id || isLiberoP(P(id));
+/* Imię i inicjał nazwiska bez numeru, np. „Kasia Z.” */
+function nshort(p) {
+  if (!p) return 'Usunięty zawodnik';
+  const parts = String(p.name || '').trim().split(/\s+/).filter(Boolean);
+  return parts.length > 1 ? parts[0] + ' ' + parts[parts.length - 1].charAt(0) + '.' : (parts[0] || plabel(p));
+}
 
 /* Kto jest teraz na boisku (z libero za środkowego z tyłu, chyba że środkowy zagrywa) */
 function onCourtSlots(m) {
@@ -1816,20 +1917,28 @@ function onCourtSlots(m) {
   if (P(lu.L) && !(st.s === 1 && info.z[info.backMB] === 1)) slots = slots.map(s => (s === info.backMB ? 'L' : s));
   return slots;
 }
+/* Lista do panelu „kto?”: najpierw przód (strefy 4–3–2), potem tył z dopiskiem „2. linia” */
 function whoOptions(m, wk) {
   const st = setState(curSet(m));
   const info = lineupInfo(st.r);
   const lu = m.lu || {};
   const zOrder = { 4: 0, 3: 1, 2: 2, 5: 3, 6: 4, 1: 5 };
+  const zone = s => (s === 'L' ? info.z[info.backMB] : info.z[s]);
+  const isFront = s => FRONT.indexOf(zone(s)) >= 0;
   const six = ['S', 'OH1', 'MB1', 'OPP', 'OH2', 'MB2'];
-  const front = six.filter(s => FRONT.indexOf(info.z[s]) >= 0);
   let fr, bk = [];
-  if (wk.k === 'blk') fr = front;
+  if (wk.k === 'def') {
+    // obrona: wszyscy na boisku, z libero
+    const on = onCourtSlots(m);
+    fr = on.filter(isFront);
+    bk = on.filter(s => !isFront(s));
+  } else if (wk.k === 'blk') fr = six.filter(isFront);
   else {
-    fr = front.filter(s => s !== 'S');
+    // atak: bez rozgrywającego z przodu, bez libero i środkowego z tyłu
+    fr = six.filter(s => isFront(s) && s !== 'S');
     bk = [info.backOH].concat(info.sFront ? ['OPP'] : []);
   }
-  const byZone = (a, b) => zOrder[info.z[a]] - zOrder[info.z[b]];
+  const byZone = (a, b) => zOrder[zone(a)] - zOrder[zone(b)];
   const out = [];
   fr.sort(byZone).forEach(s => { const p = P(lu[s]); if (p) out.push({ p, front: true }); });
   bk.sort(byZone).forEach(s => { const p = P(lu[s]); if (p) out.push({ p, front: false }); });
@@ -1886,76 +1995,152 @@ function recordPS(p, k, v, alt, extra) {
 
 function mfHTML() {
   const rivals = Object.values(D.rivals).map(r => String(r.name || '')).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pl'));
-  return '<form id="mf" class="form" autocomplete="off"><div class="fgrid">' +
+  return '<form id="mf" class="form" autocomplete="off" aria-label="Nowy mecz"><div class="fgrid">' +
     '<label>Rywal<input id="mfOpp" name="opp" required maxlength="80" list="rivList" placeholder="np. SP 123"></label>' +
     '<label>Data<input name="date" type="date" value="' + today() + '"></label>' +
     '<label>Zaczynamy w<select name="r">' + ROT_ORDER.map(r => '<option value="' + r + '">R' + r + '</option>').join('') + '</select></label>' +
     '<label>Pierwsza zagrywka<select name="s"><option value="0">Rywal (przyjmujemy)</option><option value="1">My</option></select></label>' +
     '</div><datalist id="rivList">' + rivals.map(n => '<option value="' + esc(n) + '"></option>').join('') + '</datalist>' +
     '<div class="fbtns"><button type="submit" class="btn primary">Zacznij mecz</button>' +
-    '<button type="button" class="x" data-act="mfclose">Anuluj</button></div></form>';
+    '<button type="button" class="x mutx" data-act="mfclose">Anuluj</button></div></form>';
 }
 
-function listHTML() {
+/* Lista meczów: trwające (granatowe karty) i zakończone (wiersze-linki do szczegółów) */
+function listHTML(selId) {
   let h = UI.mfOpen ? mfHTML() : '';
   const all = Object.values(D.matches);
   const open = all.filter(m => !m.done).sort(byMatchDesc);
   const edit = canMatch();
-  if (open.length) {
-    h += '<div class="live-bar">' + open.map(m =>
-      '<div class="row"><span>Mecz w trakcie: <b>' + esc(m.opp) + '</b> (' + esc(m.date) + ')</span>' +
-      (edit ? '<button type="button" class="chip" data-act="mcont" data-id="' + esc(m.id) + '">Kontynuuj</button>' +
-        '<button type="button" class="x" data-act="mdel" data-id="' + esc(m.id) + '" data-cf>Usuń</button>'
-        : '<button type="button" class="chip" data-act="mwatch" data-id="' + esc(m.id) + '">Podgląd</button>') +
-      '</div>').join('') + '</div>';
-  }
+  open.forEach(m => {
+    const sets = setsOf(m);
+    const sc = setScore(curSet(m));
+    const ds = liveResult(m);
+    h += '<div class="livec"><a class="livec-main" href="#mecz/' + esc(m.id) + '"' + (m.id === selId ? ' aria-current="true"' : '') + '>' +
+      '<span class="livec-txt"><span class="ltag"><i></i>W trakcie</span><b>' + esc('vs ' + m.opp + ' · set ' + (sets.length || 1)) + '</b>' +
+      '<span class="livec-sub">' + esc(matchDate(m) + ' · w setach ' + ds[0] + ':' + ds[1]) + '</span></span>' +
+      '<span class="livec-sc num">' + sc[0] + ':' + sc[1] + '</span></a>' +
+      (edit ? '<button type="button" class="btn-y" data-act="mcont" data-id="' + esc(m.id) + '">Kontynuuj</button>'
+        : '<button type="button" class="btn-y" data-act="mwatch" data-id="' + esc(m.id) + '">Podgląd</button>') + '</div>';
+  });
   const done = all.filter(m => m.done).sort(byMatchDesc);
   if (!done.length) {
-    h += edit ? '<p class="empty">Nie ma jeszcze zakończonych meczów. Kliknij <b>+</b> w prawym górnym rogu, żeby zacząć nowy.</p>'
+    h += edit ? '<p class="empty">Nie ma jeszcze zakończonych meczów. Kliknij <b>Nowy mecz</b>, żeby zacząć.</p>'
       : '<p class="empty">Nie ma jeszcze zakończonych meczów.</p>';
   } else {
-    h += '<ul class="list mlist">' + done.map(m => {
+    h += '<span class="lab" id="doneLab">Zakończone</span><nav class="card mrows" aria-labelledby="doneLab">' + done.map(m => {
       const r = matchResult(m);
-      const cls = r[0] > r[1] ? ' win' : r[0] < r[1] ? ' loss' : '';
       const st = setsTxt(setsOf(m));
-      return '<li><span class="res' + cls + '">' + r[0] + ':' + r[1] + '</span>' +
-        '<div class="who"><b>' + esc(m.opp) + '</b><small>' + esc(m.date) + (st ? ' · ' + esc(st) : '') + '</small></div>' +
-        '<div class="acts"><button type="button" class="chip" data-act="mstats" data-id="' + esc(m.id) + '">Statystyki</button>' +
-        (edit ? '<button type="button" class="x" data-act="mdel" data-id="' + esc(m.id) + '" data-cf>Usuń</button>' : '') + '</div></li>';
-    }).join('') + '</ul>';
+      return '<a class="mrow" href="#mecz/' + esc(m.id) + '"' + (m.id === selId ? ' aria-current="true"' : '') + '>' +
+        '<span class="res' + resCls(r) + '">' + r[0] + ':' + r[1] + '</span>' +
+        '<span class="mrow-t"><b>' + esc(m.opp) + '</b><span>' + esc(matchDate(m) + (st ? ' · ' + st : '')) + '</span></span>' + ICON.chev + '</a>';
+    }).join('') + '</nav>';
   }
   return h;
 }
 
-function pointTxt(p) {
-  const q = p.q === '!' ? '-' : p.q;
-  return 'R' + p.r + ' · ' + (p.s ? 'zagrywka' : 'przyjęcie' + (q ? ' ' + q : '')) + ' · ' + (p.w ? 'punkt' : 'strata') + (p.y ? ' · ' + p.y : '');
+/* Szczegóły meczu (#mecz/<id>) */
+function detailHTML(m) {
+  const sets = setsOf(m);
+  const live = !m.done;
+  const r = live ? liveResult(m) : matchResult(m);
+  const pill = live ? '<span class="rpill live">W trakcie</span>'
+    : r[0] > r[1] ? '<span class="rpill win">Wygrana</span>'
+      : r[0] < r[1] ? '<span class="rpill loss">Przegrana</span>' : '<span class="rpill">Remis</span>';
+  let h = '<div class="stack"><section class="mdh" aria-labelledby="mdhH"><h3 id="mdhH" class="sr">' + esc('Mecz z ' + m.opp + ', ' + matchDate(m)) + '</h3>' +
+    '<a class="back" href="#mecz">' + ICON.back + 'Mecze</a>' +
+    '<div class="mdh-sc"><div class="side"><span class="nm">My</span><span class="bn">' + r[0] + '</span></div>' +
+    '<div class="mid">' + pill + '<span>' + esc(matchDate(m)) + '</span></div>' +
+    '<div class="side r"><span class="nm">' + esc(m.opp) + '</span><span class="bn">' + r[1] + '</span></div></div></section>';
+  if (sets.length) {
+    h += '<div class="setgrid">' + sets.map((s, i) => {
+      const sc = setScore(s);
+      return '<div class="settile' + resCls(sc) + '"><span>Set ' + (i + 1) + '</span><b>' + sc[0] + ':' + sc[1] + '</b></div>';
+    }).join('') + '</div>';
+  }
+  const S = teamStats([m]);
+  const T = psTotals(S.pss);
+  const worst = worstRot(S.rs);
+  h += '<div class="mdcols"><section class="card" aria-labelledby="skH"><h3 id="skH">W skrócie</h3><div class="short3">' +
+    '<div><b class="c-blue">' + pct(S.rw, S.rn) + '</b><span>side-out</span></div>' +
+    '<div><b class="c-brk">' + pct(S.sw, S.sn) + '</b><span>break</span></div>' +
+    '<div><b>' + T.srv.as + '</b><span>asy</span></div></div>' +
+    (worst ? '<p class="warnbox">Najwięcej punktów straciliśmy w R' + worst.r + ' (<b>' + sgn(worst.b) + '</b>)</p>' : '') + '</section>';
+  const rows = playerStats(S.pss).sort((a, b) => b.pts - a.pts || numKey(a.p) - numKey(b.p)).slice(0, 3);
+  if (S.pss.length && rows.length) {
+    h += '<section class="card" aria-labelledby="tpH"><h3 id="tpH">Najwięcej punktów</h3>' + rows.map((x, i) =>
+      '<div class="toprow"><span class="rk' + (i === 0 ? ' r1' : '') + '">' + (i + 1) + '</span><b class="who">' + esc(pshort(x.p)) + '</b><span><b>' + x.pts + '</b> pkt</span></div>').join('') + '</section>';
+  }
+  h += '</div><div class="mdacts">';
+  const clips = Object.values(D.clips).filter(c => c && c.match === m.id);
+  if (clips.length) {
+    const ids = new Set(clips.map(c => c.id));
+    const nc = Object.values(D.comments).filter(x => isCom(x) && ids.has(x.clip)).length;
+    h += '<a class="card linkrow" href="#highlights" data-act="mclips" data-id="' + esc(m.id) + '"><span class="lic">' + ICON.playSm + '</span>' +
+      '<span class="lt"><b>Filmy z meczu</b><span>' + plural(clips.length, 'film', 'filmy', 'filmów') + ' · ' + plural(nc, 'komentarz', 'komentarze', 'komentarzy') + '</span></span>' + ICON.chev + '</a>';
+  }
+  if (live) {
+    h += canMatch() ? '<button type="button" class="btn primary wide" data-act="mcont" data-id="' + esc(m.id) + '">Kontynuuj mecz</button>'
+      : '<button type="button" class="btn wide" data-act="mwatch" data-id="' + esc(m.id) + '">Podgląd meczu</button>';
+  }
+  h += '<button type="button" class="btn navyb wide" data-act="mallstats" data-id="' + esc(m.id) + '">Wszystkie statystyki meczu' + ICON.right + '</button>';
+  if (canMatch()) h += '<button type="button" class="x" data-act="mdel" data-id="' + esc(m.id) + '" data-cf>Usuń mecz</button>';
+  return h + '</div></div>';
 }
+
+/* Dziennik „Ostatnie akcje”: jeden wiersz na kliknięcie (wspólne n), z wynikiem po akcji */
 function logHTML(set) {
+  const by = {};
+  const ent = n => by[n] || (by[n] = { n, pt: null, ps: [], sb: [] });
+  arr(set.ra).forEach(p => { ent(+p.n || 0).pt = p; });
+  arr(set.ps).forEach(x => ent(+x.n || 0).ps.push(x));
+  arr(set.sb).forEach(x => ent(+x.n || 0).sb.push(x));
+  const list = Object.keys(by).map(k => by[k]).sort((a, b) => a.n - b.n);
+  let a = 0, b = 0;
   const items = [];
-  arr(set.ra).forEach(p => items.push({ n: +p.n || 0, o: 0, t: esc(pointTxt(p)) }));
-  arr(set.ps).forEach(x => items.push({ n: +x.n || 0, o: 1, t: esc(plabel(P(x.p)) + ' · ' + psTxt(x)) }));
-  arr(set.sb).forEach(x => items.push({ n: +x.n || 0, o: 2, t: '<b>Zmiana:</b> ' + esc(plabel(P(x.in)) + ' za ' + plabel(P(x.out)) + ' (' + (SLOT_NAME[x.slot] || '') + ')') }));
-  items.sort((a, b) => b.n - a.n || a.o - b.o);
-  return items.length ? '<ul class="log">' + items.slice(0, 8).map(i => '<li>' + i.t + '</li>').join('') + '</ul>' : '';
+  list.forEach(e => {
+    const parts = [];
+    if (e.pt) {
+      const p = e.pt;
+      if (p.w === 1) a++; else if (p.w === 0) b++;
+      const q = p.q === '!' || p.q === '-' ? MINUS : p.q;
+      const why = p.y || (p.w ? 'Punkt dla nas' : 'Punkt dla rywala');
+      const who = e.ps.map(x => pshort(P(x.p))).join(', ');
+      parts.push(esc('R' + p.r + ' · ' + (p.s ? 'zagrywka' : 'przyjęcie' + (q ? ' ' + q : '')) + ' · ') + '<b>' + esc(why) + '</b>' + (who ? ' ' + esc(who) : ''));
+    } else {
+      e.ps.forEach(x => parts.push(esc(plabel(P(x.p)) + ' · ' + psTxt(x))));
+    }
+    e.sb.forEach(x => parts.push('<b>Zmiana:</b> ' + esc(plabel(P(x.in)) + ' za ' + plabel(P(x.out)) + ' (' + (SLOT_NAME[x.slot] || '') + ')')));
+    if (!parts.length) return;
+    items.push({ t: parts.join('<br>'), sc: a + ':' + b, cls: e.pt ? (e.pt.w === 1 ? ' w' : e.pt.w === 0 ? ' l' : '') : '' });
+  });
+  items.reverse();
+  const head = '<section class="card logc" aria-labelledby="logH"><h3 id="logH">Ostatnie akcje</h3>';
+  if (!items.length) return head + '<p class="lognone">W tym secie nie ma jeszcze akcji.</p></section>';
+  return head + '<ul class="logl">' + items.slice(0, 8).map(i =>
+    '<li><span>' + i.t + '</span><span class="sc' + i.cls + '">' + i.sc + '</span></li>').join('') + '</ul></section>';
 }
 
 function qButtons(act, id, cur, defs) {
   return defs.map(d => {
     const on = !!(cur && cur.v === d[0]);
-    return '<button type="button" class="' + (d[2] || '') + (on ? ' on' : '') + '" data-act="' + act + '" data-id="' + esc(id) + '" data-v="' + d[0] + '" aria-pressed="' + on + '">' + d[1] + '</button>';
+    return '<button type="button" class="' + (d[2] || '') + '" data-act="' + act + '" data-id="' + esc(id) + '" data-v="' + d[0] + '" aria-pressed="' + on + '">' + d[1] + '</button>';
   }).join('');
 }
 function whoPanel(m) {
   const w = WHO[UI.who];
   const opts = whoOptions(m, w);
-  return '<div class="pick" role="group" aria-label="' + esc(w.label) + ': kto?"><span class="q">' + esc(w.label) + ': kto?</span>' +
-    opts.map(o => '<button type="button" class="chip' + (o.front ? ' front' : '') + '" data-act="who" data-id="' + esc(o.p.id) + '">' + esc(pshort(o.p) + (o.front ? '' : ' · 2. linia')) + '</button>').join('') +
-    '<button type="button" class="chip" data-act="who" data-id="">Bez zawodnika</button>' +
-    '<button type="button" class="x" data-act="whocancel">Anuluj</button></div>';
+  const q = w.label + ': kto?';
+  return '<div class="pick" role="group" aria-label="' + esc(q) + '"><span class="q">' + esc(q) + '</span>' +
+    '<button type="button" class="x mutx qx" data-act="whocancel">Anuluj</button><div class="pick-row">' +
+    opts.map(o => '<button type="button" class="chip' + (o.front ? ' front' : '') + '" data-act="who" data-id="' + esc(o.p.id) + '">' +
+      esc(pshort(o.p)) + (o.front ? '' : ' <small>· 2. linia</small>') + '</button>').join('') +
+    (w.mid ? '' : '<button type="button" class="chip" data-act="who" data-id="">Bez zawodnika</button>') +
+    '</div>' +
+    (!opts.length ? '<span class="pick-note">' + MISSING_ROLES + '</span>' : '') +
+    (w.mid ? '<span class="pick-note">Wybór osoby od razu zapisuje akcję. ' + esc(w.label) + ' nie zmienia wyniku.</span>' : '') + '</div>';
 }
-function endBtns(defs, cls) {
-  return '<div class="bigs">' + defs.map(d =>
+function endBtns(defs, cls, extra, labId) {
+  return '<div class="bigs' + extra + '" role="group" aria-labelledby="' + labId + '">' + defs.map(d =>
     '<button type="button" class="' + cls + (UI.who === d[0] ? ' wait' : '') + '" data-act="end" data-v="' + d[0] + '"' +
     (WHO[d[0]] ? ' aria-expanded="' + (UI.who === d[0]) + '"' : '') + '>' + d[1] + '</button>').join('') + '</div>';
 }
@@ -1964,154 +2149,167 @@ function subPanel(m) {
   if (UI.sub.step === 1) {
     const on = SLOTS.filter(s => P(lu[s]));
     return '<div class="pick subp" role="group" aria-label="Kto schodzi?"><span class="q">Kto schodzi?</span>' +
+      '<button type="button" class="x mutx qx" data-act="subcancel">Anuluj</button><div class="pick-row">' +
       on.map(s => '<button type="button" class="chip" data-act="subout" data-slot="' + s + '">' + esc(pshort(P(lu[s])) + ' · ' + SLOT_NAME[s]) + '</button>').join('') +
-      '<button type="button" class="x" data-act="subcancel">Anuluj</button></div>';
+      '</div>' + (on.length ? '' : '<span class="pick-note">' + MISSING_ROLES + '</span>') + '</div>';
   }
   const slot = UI.sub.slot;
   const out = P(lu[slot]);
   const used = new Set(SLOTS.map(s => lu[s]).filter(Boolean));
   const bench = players().filter(p => !used.has(p.id));
   const q = 'Kto wchodzi za ' + pshort(out) + ' (' + SLOT_NAME[slot] + ')?';
-  return '<div class="pick subp" role="group" aria-label="' + esc(q) + '"><span class="q">' + esc(q) + '</span>' +
+  return '<div class="pick subp" role="group" aria-label="' + esc(q) + '"><span class="q">' + esc(q) + '</span><div class="pick-row">' +
     (bench.length ? bench.map(p => {
       const ps = posList(p);
       return '<button type="button" class="chip" data-act="subin" data-id="' + esc(p.id) + '">' + esc(pshort(p) + (ps.length ? ' · ' + ps.join(', ') : '')) + '</button>';
-    }).join('') : '<span class="mut">Brak zawodników na ławce. Dodaj ich w zakładce Skład.</span>') +
-    '<button type="button" class="x" data-act="subback">Wstecz</button>' +
-    '<button type="button" class="x" data-act="subcancel">Anuluj</button></div>';
+    }).join('') : '<span class="pick-note">Brak zawodników na ławce. Dodaj ich w zakładce Skład.</span>') +
+    '</div><button type="button" class="x mutx" data-act="subback">Wstecz</button>' +
+    '<button type="button" class="x mutx" data-act="subcancel">Anuluj</button></div>';
 }
-function moreHTML(m, st, info) {
-  const lu = m.lu || {};
-  const all = players();
-  let h = '<details class="mdet more" data-k="more"' + (UI.more ? ' open' : '') + '><summary>Inne akcje zawodnika</summary><div>' +
-    '<h3>Statystyki zawodników</h3>';
-  if (!all.length) return h + '<p class="mut">Dodaj zawodników w zakładce Skład, żeby zapisywać ich akcje.</p></div></details>';
-  const server = P(lu[info.server]);
-  if (st.s && server) {
-    h += '<div class="srow"><span>Zagrywa <b>' + esc(pshort(server)) + '</b></span>' +
-      [['err', 'Błąd'], ['poz', 'Pozytywna'], ['as', 'As']].map(d =>
-        '<button type="button" class="chip" data-act="mps" data-id="' + esc(server.id) + '" data-k="srv" data-v="' + d[0] + '">' + d[1] + '</button>').join('') + '</div>';
+
+/* Granatowa tablica wyniku; ro = podgląd bez przycisków meczu */
+function boardHTML(m, ro) {
+  const set = curSet(m);
+  const sc = setScore(set);
+  const sets = setsOf(m);
+  const ds = liveResult(m);
+  const prev = setsTxt(sets.slice(0, -1));
+  let h = '<section class="board" aria-labelledby="bdH"><h3 id="bdH" class="sr">Tablica wyniku</h3>' +
+    '<div class="b-top"><span class="ltag"><i></i>Mecz w trakcie</span><span class="b-vs">' + esc('vs ' + m.opp + ' · ' + matchDate(m)) + '</span></div>' +
+    '<div class="b-sc"><div class="b-side"><span class="b-t">My</span><span class="bn">' + sc[0] + '</span></div>' +
+    '<div class="b-mid"><span class="bset">Set ' + (sets.length || 1) + '</span><span>' + ds[0] + ' : ' + ds[1] + ' w setach</span>' +
+    (prev ? '<span>' + esc(prev) + '</span>' : '') + '</div>' +
+    '<div class="b-side r"><span class="b-t">' + esc(m.opp) + '</span><span class="bn">' + sc[1] + '</span></div></div>';
+  if (!ro) {
+    h += '<div class="b-btns"><button type="button" class="ghost" data-act="nsettoggle" aria-expanded="' + !!UI.nset + '">Następny set</button>' +
+      '<button type="button" class="endb" data-act="mend" data-cf data-confirm="Na pewno zakończyć?">Zakończ mecz</button>' +
+      '<button type="button" class="cancelb" data-act="mcancel" data-cf data-confirm="Usunąć cały mecz?">Anuluj mecz</button></div>';
   }
-  const court = onCourtSlots(m).map(s => lu[s]).filter(id => P(id));
-  const courtSet = new Set(court);
-  const ordered = court.map(P).concat(all.filter(p => !courtSet.has(p.id)));
-  h += '<div class="chips plist">' + ordered.map(p => {
-    const on = UI.morePlayer === p.id;
-    return '<button type="button" class="chip' + (courtSet.has(p.id) ? ' oncourt' : '') + '" data-act="mpick" data-id="' + esc(p.id) + '" aria-pressed="' + on + '">' + esc(pshort(p)) + '</button>';
-  }).join('') + '</div>';
-  if (SLOTS.some(s => !P(lu[s]))) h += '<p class="mut small">' + MISSING_ROLES + '</p>';
-  const sel = P(UI.morePlayer);
-  if (!sel) return h + '<p class="mut">Wybierz zawodnika, potem jego akcję.</p></div></details>';
-  const rows = [['rec', 'Przyjęcie', [['neg', 'Błąd'], ['poz', 'Pozytywne'], ['perf', 'Idealne']]]];
-  if (!isLiberoIn(m, sel.id)) {
-    rows.push(['att', 'Atak', [['+', '+1'], ['0', '0'], ['-', MINUS + '1']]]);
-    rows.push(['blk', 'Blok', [['pkt', 'Punktowy']]]);
-    rows.push(['srv', 'Zagrywka', [['err', 'Błąd'], ['poz', 'Pozytywna'], ['as', 'As']]]);
-  }
-  h += rows.map(r => '<div class="arow"><span class="lab">' + r[1] + '</span><div class="chips">' +
-    r[2].map(d => '<button type="button" class="chip" data-act="mps" data-id="' + esc(sel.id) + '" data-k="' + r[0] + '" data-v="' + esc(d[0]) + '">' + d[1] + '</button>').join('') +
-    '</div></div>').join('');
-  return h + '</div></details>';
+  return h + '</section>';
+}
+function stateHTML(m, btn) {
+  const st = setState(curSet(m));
+  const info = lineupInfo(st.r);
+  const server = P((m.lu || {})[info.server]);
+  return '<section class="card mstate" aria-label="Stan akcji"><span class="rbox">R' + st.r + '</span><span class="st"><strong>' + (st.s ? 'Zagrywamy' : 'Przyjmujemy') + '</strong>' +
+    '<span>' + esc(st.s ? 'zagrywa ' + (server ? nshort(server) : SLOT_NAME[info.server]) : 'zagrywa rywal') + '</span></span>' + btn + '</section>';
 }
 
 function liveHTML(m) {
   const set = curSet(m);
   const st = setState(set);
-  const sc = setScore(set);
-  const sets = setsOf(m);
-  const nset = sets.length || 1;
+  const nset = setsOf(m).length || 1;
   const lu = m.lu || {};
   const info = lineupInfo(st.r);
   const server = P(lu[info.server]);
   const rally = rallyPs(set);
-  let h = '<div class="board"><div class="bt">My</div><div class="bset">Set ' + nset + '</div><div class="bt bopp">' + esc(m.opp) + '</div>' +
-    '<div class="bn" aria-label="My: ' + sc[0] + '">' + sc[0] + '</div><div class="bprev">' + esc(setsTxt(sets.slice(0, -1))) + '</div>' +
-    '<div class="bn" aria-label="' + esc(m.opp) + ': ' + sc[1] + '">' + sc[1] + '</div></div>';
-  h += '<div class="mstate"><span class="rbox">R' + st.r + '</span><span class="st"><b>' + (st.s ? 'Zagrywamy' : 'Przyjmujemy') + '</b>' +
-    (st.s ? esc(' · zagrywa ' + (server ? pname(server) : SLOT_NAME[info.server])) : '') + '</span>' +
-    '<button type="button" class="chip" data-act="showrot">Pokaż ustawienie</button></div>';
+  let h = boardHTML(m, false);
+  if (UI.nset) {
+    h += '<form id="nsf" class="form nsform" data-norestore aria-label="Następny set"><div class="fgrid">' +
+      '<label>Zaczynamy w<select id="nsR" name="r">' + ROT_ORDER.map(r => '<option value="' + r + '"' + (r === st.r ? ' selected' : '') + '>R' + r + '</option>').join('') + '</select></label>' +
+      '<label>Pierwsza zagrywka<select name="s"><option value="0">Rywal</option><option value="1">My</option></select></label>' +
+      '</div><div class="fbtns"><button type="submit" class="btn primary">Zacznij set ' + (nset + 1) + '</button>' +
+      '<button type="button" class="x mutx" data-act="nsettoggle">Anuluj</button></div></form>';
+  }
+  h += '<div class="live-grid"><div class="live-main">' + stateHTML(m, '<button type="button" class="sec" data-act="showrot">Pokaż ustawienie</button>');
 
-  h += '<div class="quick">';
+  // 1. Przyjęcie albo zagrywka
+  h += '<section class="card msec" aria-labelledby="s1H">';
   if (!st.s) {
-    h += '<h3>1. Przyjęcie: kto i jak?</h3>';
+    h += '<h3 id="s1H"><span class="n">1.</span> Przyjęcie – kto i jak?</h3>';
     const rp = recvDefault(st.r);
     const rows = ['OH1', 'OH2', 'L'].filter(s => P(lu[s])).sort((a, b) => rp[a][0] - rp[b][0]);
     if (!rows.length) h += '<p class="mut small">' + MISSING_ROLES + '</p>';
     rows.forEach(s => {
       const p = P(lu[s]);
       const cur = rally.filter(x => x.k === 'rec' && x.p === p.id).pop();
-      h += '<div class="qrow"><span class="qname">' + esc(pshort(p)) + '</span>' +
-        qButtons('qrec', p.id, cur, [['neg', 'Błąd', 'qb-bad'], ['poz', 'Pozytywne'], ['perf', 'Idealne', 'qb-good']]) + '</div>';
+      h += '<div class="qrow"><span class="qname">' + esc(pshort(p)) + (s === 'L' ? ' <small>· libero</small>' : '') + '</span>' +
+        '<div class="q3" role="group" aria-label="' + esc('Przyjęcie: ' + pshort(p)) + '">' +
+        qButtons('qrec', p.id, cur, [['neg', 'Błąd', 'qb-bad'], ['poz', 'Pozytywne'], ['perf', 'Idealne', 'qb-good']]) + '</div></div>';
     });
   } else {
-    h += '<h3>1. Zagrywka</h3>';
+    h += '<h3 id="s1H"><span class="n">1.</span> Zagrywka</h3>';
     const cur = server && rally.filter(x => x.k === 'srv' && x.p === server.id).pop();
-    h += '<div class="qrow"><span class="qname">' + esc(server ? pshort(server) : SLOT_NAME[info.server]) + ' <small>zagrywa</small></span>' +
-      qButtons('qsrv', server ? server.id : '', cur, [['err', 'Błąd', 'qb-bad'], ['poz', 'Pozytywna'], ['as', 'As', 'qb-good']]) + '</div>';
+    h += '<div class="qrow"><span class="qname">' + esc(server ? pshort(server) : SLOT_NAME[info.server]) + ' <small>· zagrywa</small></span>' +
+      '<div class="q3" role="group" aria-label="Zagrywka">' +
+      qButtons('qsrv', server ? server.id : '', cur, [['err', 'Błąd', 'qb-bad'], ['poz', 'Pozytywna'], ['as', 'As', 'qb-good']]) + '</div></div>';
   }
-  h += '<div class="qsec"><h3>2. Jak skończyła się akcja?</h3>' +
-    '<div class="endgrp"><span class="lab">Punkt dla nas</span>' + endBtns([['att', 'Atak'], ['blk', 'Blok'], ['rivErr', 'Błąd rywala']], 'b-good') + '</div>' +
-    '<div class="endgrp"><span class="lab">Punkt dla rywala</span>' + endBtns([['atte', 'Błąd ataku'], ['attb', 'Zablokowani'], ['rivAtt', 'Atak rywala'], ['other', 'Inny błąd']], 'b-bad') + '</div>';
-  if (UI.who && UI.who !== 'att0') h += whoPanel(m);
-  h += '<div class="inplay"><span class="lab">W trakcie akcji:</span><button type="button" class="chip" data-act="end" data-v="att0" aria-pressed="' + (UI.who === 'att0') + '">Atak w grze (0)</button></div>';
-  if (UI.who === 'att0') h += whoPanel(m);
-  h += '</div></div>';
+  h += '</section>';
 
-  h += '<div class="nodet"><button type="button" class="b-good" data-act="pt" data-v="1">Punkt dla nas <small>bez szczegółów</small></button>' +
-    '<button type="button" class="b-bad" data-act="pt" data-v="0">Punkt dla rywala <small>bez szczegółów</small></button></div>';
+  // 2. W trakcie akcji: atak w grze i obrona (bez punktu)
+  h += '<section class="card msec" aria-labelledby="s2H"><h3 id="s2H"><span class="n">2.</span> W trakcie akcji</h3><div class="two inact">' +
+    '<button type="button" data-act="end" data-v="att0" aria-pressed="' + (UI.who === 'att0') + '">Atak w grze <small>(0)</small></button>' +
+    '<button type="button" data-act="end" data-v="def" aria-pressed="' + (UI.who === 'def') + '">Obrona</button></div>';
+  if (UI.who === 'att0' || UI.who === 'def') h += whoPanel(m);
+  h += '</section>';
 
-  const ra = arr(set.ra);
-  const last = ra[ra.length - 1];
-  if (last) {
-    const us = last.w === 1;
-    h += '<div class="why"><span class="lab">Ostatnia akcja (' + (us ? 'nasz punkt' : 'punkt rywala') + '), dlaczego?</span><div class="chips">' +
-      (us ? WHY_US : WHY_THEM).map(r => '<button type="button" class="chip" data-act="why" data-v="' + esc(r) + '" aria-pressed="' + (last.y === r) + '">' + esc(r) + '</button>').join('') + '</div></div>';
-  }
+  // 3. Jak skończyła się akcja
+  h += '<section class="card msec" aria-labelledby="s3H"><h3 id="s3H"><span class="n">3.</span> Jak skończyła się akcja?</h3>' +
+    '<span class="elab g" id="eUs">Punkt dla nas</span>' + endBtns([['att', 'Atak'], ['blk', 'Blok'], ['rivErr', 'Błąd rywala']], 'b-good', '', 'eUs');
+  if (UI.who === 'att' || UI.who === 'blk') h += whoPanel(m);
+  h += '<span class="elab r" id="eThem">Punkt dla rywala</span>' + endBtns([['atte', 'Błąd ataku'], ['attb', 'Zablokowani'], ['rivAtt', 'Atak rywala'], ['other', 'Inny błąd']], 'b-bad', ' b4', 'eThem');
+  if (UI.who === 'atte' || UI.who === 'attb') h += whoPanel(m);
+  h += '<span class="elab" id="eNd">Bez szczegółów</span><div class="two nodet" role="group" aria-labelledby="eNd">' +
+    '<button type="button" class="nd-g" data-act="pt" data-v="1">+1 Punkt dla nas</button>' +
+    '<button type="button" class="nd-r" data-act="pt" data-v="0">+1 Punkt dla rywala</button></div></section>';
+
+  // Prawa kolumna (komputer) albo dół (telefon): Cofnij, Zmiana, Ostatnie akcje
   const nsb = arr(set.sb).length;
-  h += '<div class="mbtns"><button type="button" data-act="subtoggle" aria-expanded="' + !!UI.sub + '">Zmiana zawodnika' + (nsb ? ' · ' + nsb + ' w secie' : '') + '</button>' +
-    '<button type="button" data-act="undo"' + (lastN(set) ? '' : ' disabled') + '>Cofnij ostatnią akcję</button>' +
-    '<button type="button" data-act="mend" data-cf data-confirm="Na pewno zakończyć?">Zakończ mecz</button>' +
-    '<button type="button" class="x" data-act="mcancel" data-cf data-confirm="Usunąć cały mecz?">Anuluj mecz</button></div>';
+  h += '</div><div class="live-side"><div class="two side2">' +
+    '<button type="button" data-act="undo" title="Cofnij ostatnią akcję"' + (lastN(set) ? '' : ' disabled') + '>' + ICON.undo + 'Cofnij</button>' +
+    '<button type="button" data-act="subtoggle" aria-expanded="' + !!UI.sub + '" title="Zmiana zawodnika' + (nsb ? ' · ' + nsb + ' w secie' : '') + '">Zmiana</button></div>';
   if (UI.sub) h += subPanel(m);
-
-  h += '<details class="mdet" data-k="nset"><summary>Następny set</summary><div>' +
-    '<form id="nsf" class="form" data-norestore><div class="fgrid">' +
-    '<label>Zaczynamy w<select name="r">' + ROT_ORDER.map(r => '<option value="' + r + '"' + (r === st.r ? ' selected' : '') + '>R' + r + '</option>').join('') + '</select></label>' +
-    '<label>Pierwsza zagrywka<select name="s"><option value="0">Rywal</option><option value="1">My</option></select></label>' +
-    '</div><div class="fbtns"><button type="submit" class="btn primary">Zacznij set ' + (nset + 1) + '</button></div></form></div></details>';
-  h += moreHTML(m, st, info);
-  h += logHTML(set);
+  h += logHTML(set) + '</div></div>';
   return h;
 }
 
 /* Podgląd trwającego meczu tylko do odczytu: tablica wyniku, stan i dziennik */
 function watchHTML(m) {
-  const set = curSet(m);
-  const st = setState(set);
-  const sc = setScore(set);
-  const sets = setsOf(m);
-  const info = lineupInfo(st.r);
-  const server = P((m.lu || {})[info.server]);
-  return '<div class="board"><div class="bt">My</div><div class="bset">Set ' + (sets.length || 1) + '</div><div class="bt bopp">' + esc(m.opp) + '</div>' +
-    '<div class="bn" aria-label="My: ' + sc[0] + '">' + sc[0] + '</div><div class="bprev">' + esc(setsTxt(sets.slice(0, -1))) + '</div>' +
-    '<div class="bn" aria-label="' + esc(m.opp) + ': ' + sc[1] + '">' + sc[1] + '</div></div>' +
-    '<div class="mstate"><span class="rbox">R' + st.r + '</span><span class="st"><b>' + (st.s ? 'Zagrywamy' : 'Przyjmujemy') + '</b>' +
-    (st.s ? esc(' · zagrywa ' + (server ? pname(server) : SLOT_NAME[info.server])) : '') + '</span>' +
-    '<button type="button" class="chip" data-act="mwatchclose">Wróć do listy</button></div>' +
-    logHTML(set);
+  return boardHTML(m, true) + '<div class="live-grid"><div class="live-main">' +
+    stateHTML(m, '<button type="button" class="sec" data-act="mwatchclose">Wróć do listy</button>') +
+    '</div><div class="live-side">' + logHTML(curSet(m)) + '</div></div>';
 }
 
+let mqDesk = null;
+const isDesk = () => !!(mqDesk && mqDesk.matches);
 VIEWS.mecz = function () {
-  const m = activeMatch();
+  const sec = $('#v-mecz');
+  const box = $('#b-mecz');
   const plus = $('#plusm');
-  plus.hidden = !!m || !canMatch();
   if (!canMatch()) UI.mfOpen = false;
-  setPlus(plus, UI.mfOpen && !m);
+  let sel = UI.mdet;
+  if (sel && !D.matches[sel]) {
+    if (!dataReady()) { box.innerHTML = '<p class="empty">Wczytywanie meczu…</p>'; plus.hidden = true; return; }
+    // nieistniejący albo usunięty mecz: powrót do listy z komunikatem
+    UI.mdet = sel = null;
+    toast('Nie ma takiego meczu.');
+    setTimeout(() => { if (UI.tab === 'mecz' && /^#mecz\//.test(location.hash)) replaceHash('mecz'); }, 0);
+  }
+  const m = activeMatch();
   const w = !canMatch() && UI.watch && D.matches[UI.watch];
   if (w && w.done) UI.watch = null;
-  $('#b-mecz').innerHTML = m ? liveHTML(m) : (w && !w.done) ? watchHTML(w) : listHTML();
+  const live = !sel && m;
+  const watching = !sel && !live && w && !w.done;
+  sec.classList.toggle('is-live', !!(live || watching));
+  sec.classList.toggle('det-open', !!sel);
+  plus.hidden = !canMatch() || !!m || !!watching;
+  setPlus(plus, UI.mfOpen);
+  if (live) { box.innerHTML = liveHTML(m); return; }
+  if (watching) { box.innerHTML = watchHTML(w); return; }
+  // lista; na komputerze obok szczegóły wybranego (bez adresu: najnowszy zakończony)
+  let det = sel;
+  if (!det && isDesk()) {
+    const all = Object.values(D.matches).sort(byMatchDesc);
+    const d0 = all.find(x => x.done) || all[0];
+    det = d0 ? d0.id : null;
+  }
+  box.innerHTML = '<div class="mx' + (sel ? ' has-sel' : '') + '"><div class="mx-list">' + listHTML(det) + '</div>' +
+    '<div class="mx-det">' + (det ? detailHTML(D.matches[det]) : '') + '</div></div>';
 };
-ACT.mwatch = el => { UI.watch = el.dataset.id; refresh(); };
+ACT.mwatch = el => {
+  UI.watch = el.dataset.id;
+  if (UI.mdet) go('mecz'); else refresh();
+};
 ACT.mwatchclose = () => { UI.watch = null; refresh(); };
 
 ACT.plusm = () => {
@@ -2132,19 +2330,30 @@ SUB.mf = f => {
     sets: [{ r0: +f.r.value || 1, s0: f.s.value === '1' ? 1 : 0, ra: [], ps: [], sb: [] }]
   });
   setAm(id);
-  UI.mfOpen = false; UI.who = null; UI.sub = null; UI.morePlayer = null;
+  UI.mfOpen = false; UI.who = null; UI.sub = null; UI.nset = false;
   UI.noRestore = 'mf';
-  refresh();
+  if (UI.mdet) go('mecz'); else refresh();
 };
-ACT.mcont = el => { setAm(el.dataset.id); UI.who = null; UI.sub = null; UI.morePlayer = null; refresh(); };
+ACT.mcont = el => {
+  setAm(el.dataset.id);
+  UI.who = null; UI.sub = null; UI.nset = false;
+  if (UI.mdet) go('mecz'); else refresh();
+};
 ACT.mdel = el => {
   if (!canMatch()) return;
   const id = el.dataset.id;
   if (UI.am === id) setAm(null);
+  if (UI.watch === id) UI.watch = null;
+  if (UI.stM === id) UI.stM = '';
+  const back = UI.mdet === id;
+  if (back) UI.mdet = null;            // własne usunięcie: bez komunikatu „Nie ma takiego meczu.”
   del('matches', id);
-  if (UI.scope === id) UI.scope = '';
+  if (back) replaceHash('mecz');
 };
-ACT.mstats = el => { UI.scope = el.dataset.id; go('statystyki'); };
+/* „Wszystkie statystyki meczu”: Statystyki z tym meczem i wszystkimi zawodnikami */
+ACT.mallstats = el => { UI.stM = el.dataset.id; UI.stP = ''; UI.stOpen = null; go('statystyki'); };
+/* „Filmy z meczu”: link otwiera Filmy z filtrem tego meczu */
+ACT.mclips = el => { UI.hmatch = el.dataset.id; UI.hfilter = ''; };
 ACT.showrot = () => {
   const m = activeMatch();
   if (!m) return;
@@ -2164,7 +2373,7 @@ ACT.qsrv = el => {
 };
 ACT.end = el => {
   const v = el.dataset.v;
-  if (WHO[v]) { UI.who = UI.who === v ? null : v; refresh(); return; }
+  if (WHO[v]) { UI.who = UI.who === v ? null : v; refresh(); return; }   // ponowne kliknięcie zamyka pole
   if (v === 'rivErr') addEntry({ w: 1, y: 'Błąd rywala' });
   else if (v === 'rivAtt') addEntry({ w: 0, y: 'Atak rywala' });
   else if (v === 'other') addEntry({ w: 0, y: 'Inny błąd' });
@@ -2173,26 +2382,17 @@ ACT.who = el => {
   const w = WHO[UI.who];
   if (!w) return;
   const id = el.dataset.id;
-  if (id) { recordPS(id, w.k, w.v, w.alt); return; }
+  const back = '[data-act="end"][data-v="' + UI.who + '"]';
+  if (id) { UI.focus = back; recordPS(id, w.k, w.v, w.alt); return; }
   const ap = autoPoint(w.k, w.v, w.alt);
   if (ap) addEntry(ap);
   else { UI.who = null; refresh(); }
 };
-ACT.whocancel = () => { UI.who = null; refresh(); };
+ACT.whocancel = () => { const v = UI.who; UI.who = null; if (v) UI.focus = '[data-act="end"][data-v="' + v + '"]'; refresh(); };
 ACT.pt = el => addEntry({ w: el.dataset.v === '1' ? 1 : 0 });
-ACT.why = el => {
-  const m0 = activeMatch();
-  if (!m0) return;
-  const m = strip(m0);
-  const set = m.sets[m.sets.length - 1];
-  const last = set.ra[set.ra.length - 1];
-  if (!last) return;
-  last.y = last.y === el.dataset.v ? '' : el.dataset.v;
-  put('matches', m0.id, m);
-  refresh();
-};
+ACT.nsettoggle = () => { UI.nset = !UI.nset; if (UI.nset) UI.focus = '#nsR'; refresh(); };
 ACT.subtoggle = () => { UI.sub = UI.sub ? null : { step: 1 }; refresh(); };
-ACT.subcancel = () => { UI.sub = null; refresh(); };
+ACT.subcancel = () => { UI.sub = null; UI.focus = '[data-act="subtoggle"]'; refresh(); };
 ACT.subback = () => { UI.sub = { step: 1 }; refresh(); };
 ACT.subout = el => { UI.sub = { step: 2, slot: el.dataset.slot }; refresh(); };
 ACT.subin = el => {
@@ -2237,16 +2437,15 @@ ACT.mend = () => {
   m.done = true;
   put('matches', m0.id, m);
   setAm(null);
-  UI.who = null; UI.sub = null; UI.morePlayer = null;
-  UI.scope = m0.id;
-  go('statystyki');
+  UI.who = null; UI.sub = null; UI.nset = false;
+  go('mecz/' + m0.id);                 // po zakończeniu: szczegóły meczu
 };
 ACT.mcancel = () => {
   const m0 = activeMatch();
   if (!m0) return;
   del('matches', m0.id);
   setAm(null);
-  UI.who = null; UI.sub = null; UI.morePlayer = null;
+  UI.who = null; UI.sub = null; UI.nset = false;
   toast('Mecz anulowany. Nic z niego nie zostało zapisane.');
   refresh();
 };
@@ -2257,93 +2456,27 @@ SUB.nsf = f => {
   m.sets = arr(m.sets);
   m.sets.push({ r0: +f.r.value || 1, s0: f.s.value === '1' ? 1 : 0, ra: [], ps: [], sb: [] });
   put('matches', m0.id, m);
-  UI.who = null; UI.sub = null;
+  UI.who = null; UI.sub = null; UI.nset = false;
+  UI.focus = '[data-act="nsettoggle"]';
   refresh();
-  const d = $('details[data-k="nset"]');
-  if (d) d.open = false;
 };
-ACT.mpick = el => { UI.morePlayer = UI.morePlayer === el.dataset.id ? null : el.dataset.id; refresh(); };
-ACT.mps = el => recordPS(el.dataset.id, el.dataset.k, el.dataset.v);
 
 /* =====================================================================
    ETAP 5: zakładka „Statystyki”
    ===================================================================== */
-function bar(label, w, val, cls) {
-  return '<div class="bar' + (cls ? ' ' + cls : '') + '"><span class="bl">' + esc(label) + '</span><span class="tr"><i style="width:' +
-    Math.max(0, Math.min(100, w)).toFixed(1) + '%"></i></span><span class="bv">' + esc(val) + '</span></div>';
-}
-const ratioTxt = (a, b) => pct(a, b) + ' (' + a + '/' + b + ')';
-const ratioW = (a, b) => (b ? (100 * a) / b : 0);
-const numCell = (n, cls) => '<td class="' + (n > 0 ? 'nz' : 'z') + (cls ? ' ' + cls : '') + '">' + n + '</td>';
-
-function playerStats(pss) {
-  const out = {};
-  pss.forEach(x => {
-    const id = D.players[x.p] ? x.p : '__del';
-    const o = out[id] || (out[id] = { blk: 0, a: { '+': 0, '0': 0, '-': 0 }, s: { err: 0, poz: 0, as: 0 }, r: { neg: 0, poz: 0, perf: 0 } });
-    if (x.k === 'blk' && x.v === 'pkt') o.blk++;
-    else if (x.k === 'att' && x.v in o.a) o.a[x.v]++;
-    else if (x.k === 'srv' && x.v in o.s) o.s[x.v]++;
-    else if (x.k === 'rec' && x.v in o.r) o.r[x.v]++;
-  });
-  const ids = players().map(p => p.id).filter(id => out[id]);
-  if (out.__del) ids.push('__del');
-  return ids.map(id => ({ id, p: P(id), o: out[id] }));
-}
-function playersHTML(rows) {
-  if (!rows.length) return '';
-  const att = o => o.a['+'] + o.a['0'] + o.a['-'];
-  const rec = o => o.r.neg + o.r.poz + o.r.perf;
-  let t = '<div class="ptable-wrap"><table class="ptable"><thead>' +
-    '<tr class="grp"><th></th><th>Blok</th><th colspan="4" class="gs">Atak</th><th colspan="3" class="gs">Zagrywka</th><th colspan="4" class="gs">Przyjęcie</th></tr>' +
-    '<tr><th class="nm">Zawodnik</th><th>pkt</th><th class="gs">+1</th><th>0</th><th>' + MINUS + '1</th><th>skut.</th>' +
-    '<th class="gs">błąd</th><th>poz.</th><th>as</th><th class="gs">błąd</th><th>poz.</th><th>ideal.</th><th>dobre</th></tr></thead><tbody>';
-  rows.forEach(r => {
-    const o = r.o;
-    const sk = pct(o.a['+'], att(o)), gd = pct(o.r.poz + o.r.perf, rec(o));
-    t += '<tr><td class="nm">' + esc(plabel(r.p)) + '</td>' + numCell(o.blk) +
-      numCell(o.a['+'], 'gs') + numCell(o.a['0']) + numCell(o.a['-']) + '<td class="' + (att(o) ? 'nz' : 'z') + '">' + sk + '</td>' +
-      numCell(o.s.err, 'gs') + numCell(o.s.poz) + numCell(o.s.as) +
-      numCell(o.r.neg, 'gs') + numCell(o.r.poz) + numCell(o.r.perf) + '<td class="' + (rec(o) ? 'nz' : 'z') + '">' + gd + '</td></tr>';
-  });
-  t += '</tbody></table></div><div class="pcards">';
-  rows.forEach(r => {
-    const o = r.o;
-    t += '<div class="pcard"><h4>' + esc(plabel(r.p)) + '</h4>' +
-      '<div class="r">Atak <span>skut. ' + pct(o.a['+'], att(o)) + '</span><b><i>+1</i> ' + o.a['+'] + ' · <i>0</i> ' + o.a['0'] + ' · <i>' + MINUS + '1</i> ' + o.a['-'] + '</b></div>' +
-      '<div class="r">Przyjęcie <span>dobre ' + pct(o.r.poz + o.r.perf, rec(o)) + '</span><b><i>błąd</i> ' + o.r.neg + ' · <i>poz.</i> ' + o.r.poz + ' · <i>ideal.</i> ' + o.r.perf + '</b></div>' +
-      '<div class="r">Zagrywka<b><i>błąd</i> ' + o.s.err + ' · <i>poz.</i> ' + o.s.poz + ' · <i>as</i> ' + o.s.as + '</b></div>' +
-      '<div class="r">Blok<b><i>pkt</i> ' + o.blk + '</b></div></div>';
-  });
-  return t + '</div>';
-}
-function reasonsHTML(list, cls) {
-  if (!list.length) return '<p class="mut">Brak punktów w tym zakresie.</p>';
-  const cnt = {};
-  let none = 0;
-  list.forEach(p => { if (p.y) cnt[p.y] = (cnt[p.y] || 0) + 1; else none++; });
-  const keys = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b, 'pl'));
-  const max = Math.max(none, ...keys.map(k => cnt[k]), 1);
-  let h = '<div class="bars-wide">' + keys.map(k => bar(k, (100 * cnt[k]) / max, String(cnt[k]), cls)).join('');
-  if (none > 0) h += bar('Brak informacji', (100 * none) / max, String(none), 'gr');
-  return h + '</div>';
-}
-
-VIEWS.statystyki = function () {
-  if (UI.scope && !D.matches[UI.scope]) UI.scope = '';
-  const all = Object.values(D.matches).sort(byMatchDesc);
-  const ms = UI.scope ? [D.matches[UI.scope]] : all;
+/* Statystyki drużyny (side-out, break, bilanse, powody) z punktów ra[];
+   elementy gry i kafelki z akcji zawodników ps[] */
+function teamStats(ms) {
   const pts = [], pss = [];
   let nm = 0;
   ms.forEach(m => {
     let any = false;
     setsOf(m).forEach(s => {
-      arr(s.ra).forEach(p => { if (p.w === 0 || p.w === 1) { pts.push(p); any = true; } });
-      arr(s.ps).forEach(x => pss.push(x));
+      arr(s.ra).forEach(p => { if (p && (p.w === 0 || p.w === 1)) { pts.push(p); any = true; } });
+      arr(s.ps).forEach(x => { if (isObj(x)) { pss.push(x); any = true; } });
     });
     if (any) nm++;
   });
-
   const rs = {};
   ROT_ORDER.forEach(r => { rs[r] = { w: 0, l: 0, rn: 0, rw: 0, sn: 0, sw: 0 }; });
   pts.forEach(p => {
@@ -2352,64 +2485,293 @@ VIEWS.statystyki = function () {
     if (p.w === 1) r.w++; else r.l++;
     if (p.s) { r.sn++; if (p.w === 1) r.sw++; } else { r.rn++; if (p.w === 1) r.rw++; }
   });
-  const bal = r => rs[r].w - rs[r].l;
-  const withData = ROT_ORDER.filter(r => rs[r].w + rs[r].l > 0);
-  let title = 'Statystyki';
-  if (pts.length && withData.length) {
-    let worst = withData[0], best = withData[0];
-    withData.forEach(r => { if (bal(r) < bal(worst)) worst = r; if (bal(r) > bal(best)) best = r; });
-    title = worst === best ? 'Bilans ustawień: R' + worst + ' (' + sgn(bal(worst)) + ')'
-      : 'Najsłabsze ustawienie: R' + worst + ' (' + sgn(bal(worst)) + '), najlepsze: R' + best + ' (' + sgn(bal(best)) + ')';
-  }
-  $('#stTitle').textContent = title;
-
-  let h = '<label class="scope">Zakres<select data-chg="scope"><option value="">Wszystkie mecze</option>' +
-    all.map(m => '<option value="' + esc(m.id) + '"' + (m.id === UI.scope ? ' selected' : '') + '>' + esc(m.opp + ' · ' + m.date) + '</option>').join('') +
-    '</select></label>';
-  const prow = playerStats(pss);
-
-  if (!pts.length) {
-    if (prow.length) h += '<section class="st-sec"><h3>Statystyki zawodników</h3>' + playersHTML(prow) + '</section>';
-    h += '<p class="empty">Brak danych. Nagrajcie mecz albo sparing w zakładce <a href="#mecz">Mecze</a>, a tu zobaczycie, w którym ustawieniu tracicie najwięcej punktów.</p>';
-    $('#b-statystyki').innerHTML = h;
-    return;
-  }
-
   let rn = 0, rw = 0, sn = 0, sw = 0;
   ROT_ORDER.forEach(r => { rn += rs[r].rn; rw += rs[r].rw; sn += rs[r].sn; sw += rs[r].sw; });
-  h += '<div class="tiles">' +
-    '<div class="tile"><div class="tl">Side-out</div><div class="tn">' + pct(rw, rn) + '</div><div class="tc">' + rw + '/' + rn + ' przy przyjęciu</div></div>' +
-    '<div class="tile"><div class="tl">Break</div><div class="tn">' + pct(sw, sn) + '</div><div class="tc">' + sw + '/' + sn + ' przy zagrywce</div></div>' +
-    '<div class="tile"><div class="tl">Akcje</div><div class="tn">' + pts.length + '</div><div class="tc">' + plMecz(nm) + '</div></div></div>';
-
-  if (prow.length) h += '<section class="st-sec"><h3>Statystyki zawodników</h3>' + playersHTML(prow) + '</section>';
-
-  h += '<div class="st-grid"><section class="st-sec"><h3>Każde ustawienie</h3>' + ROT_ORDER.map(r => {
-    const x = rs[r], b = bal(r);
-    return '<div class="rot-row"><span class="rn">R' + r + '</span><div>' +
-      bar('Side-out', ratioW(x.rw, x.rn), ratioTxt(x.rw, x.rn)) + bar('Break', ratioW(x.sw, x.sn), ratioTxt(x.sw, x.sn), 'or') +
-      '</div><span class="bal' + (b > 0 ? ' pos' : b < 0 ? ' neg' : '') + '">' + sgn(b) + '</span></div>';
-  }).join('') + '</section>';
-
+  return { pts, pss, rs, rn, rw, sn, sw, nm };
+}
+/* Liczniki elementów gry z listy akcji zawodników */
+function psTotals(pss) {
+  const o = {
+    att: { '+': 0, '0': 0, '-': 0, n: 0 }, rec: { neg: 0, poz: 0, perf: 0, n: 0 },
+    srv: { err: 0, poz: 0, as: 0, n: 0 }, blk: 0, def: 0
+  };
+  pss.forEach(x => {
+    if (x.k === 'att' && x.v in o.att && x.v !== 'n') { o.att[x.v]++; o.att.n++; }
+    else if (x.k === 'rec' && x.v in o.rec && x.v !== 'n') { o.rec[x.v]++; o.rec.n++; }
+    else if (x.k === 'srv' && x.v in o.srv && x.v !== 'n') { o.srv[x.v]++; o.srv.n++; }
+    else if (x.k === 'blk' && x.v === 'pkt') o.blk++;
+    else if (x.k === 'def') o.def++;
+  });
+  o.pts = o.att['+'] + o.srv.as + o.blk;       // punkty zawodnika: ataki + asy + bloki punktowe
+  return o;
+}
+const rotBal = x => x.w - x.l;
+const rotsWithData = rs => ROT_ORDER.filter(r => rs[r].w + rs[r].l > 0);
+/* Ustawienie z najgorszym ujemnym bilansem (do „W skrócie”) */
+function worstRot(rs) {
+  let best = null;
+  rotsWithData(rs).forEach(r => { const b = rotBal(rs[r]); if (b < 0 && (!best || b < best.b)) best = { r, b }; });
+  return best;
+}
+/* Akcje zawodników pogrupowane: istniejący zawodnicy po numerze, „Usunięty zawodnik” na końcu */
+function playerStats(pss) {
+  const by = {};
+  pss.forEach(x => { const id = D.players[x.p] ? x.p : '__del'; (by[id] || (by[id] = [])).push(x); });
+  const ids = players().map(p => p.id).filter(id => by[id]);
+  if (by.__del) ids.push('__del');
+  return ids.map(id => { const o = psTotals(by[id]); return { id, p: P(id), o, pts: o.pts }; });
+}
+const stPlName = id => (id === '__del' ? 'Usunięty zawodnik' : pshort(P(id)));
+const vsTxt = m => 'vs ' + m.opp + ' · ' + matchDate(m);
+const redN = n => '<td class="c' + (n > 0 ? ' c-bad' : '') + '">' + n + '</td>';
+function oneRow(id, title, heads, cells) {
+  return '<h4 id="' + id + '">' + title + '</h4><table class="t" aria-labelledby="' + id + '"><thead><tr>' +
+    heads.map(x => '<th scope="col" class="c">' + x + '</th>').join('') + '</tr></thead><tbody><tr class="big">' + cells.join('') + '</tr></tbody></table>';
+}
+/* „Elementy gry”: osobne tabele, każda z jednym wierszem liczb */
+function egHTML(T, pre) {
+  const a = T.att, r = T.rec, s = T.srv;
+  return '<div class="eg">' +
+    '<div>' + oneRow(pre + 'eA', 'Atak', ['Błąd', 'W grze', 'Punkt', 'Skut.'],
+      [redN(a['-']), '<td class="c">' + a['0'] + '</td>', '<td class="c">' + a['+'] + '</td>', '<td class="c c-blue">' + pct(a['+'], a.n) + '</td>']) + '</div>' +
+    '<div>' + oneRow(pre + 'eP', 'Przyjęcie', ['Błąd', 'Pozytywne', 'Idealne', 'Dobre'],
+      [redN(r.neg), '<td class="c">' + r.poz + '</td>', '<td class="c">' + r.perf + '</td>', '<td class="c c-good">' + pct(r.poz + r.perf, r.n) + '</td>']) + '</div>' +
+    '<div>' + oneRow(pre + 'eZ', 'Zagrywka', ['Błąd', 'Pozytywna', 'As', '% pozyt.'],
+      [redN(s.err), '<td class="c">' + s.poz + '</td>', '<td class="c">' + s.as + '</td>', '<td class="c c-brk">' + pct(s.poz + s.as, s.n) + '</td>']) + '</div>' +
+    '<div class="half">' + oneRow(pre + 'eB', 'Blok', ['Punktowy'], ['<td class="c">' + T.blk + '</td>']) + '</div>' +
+    '<div class="half">' + oneRow(pre + 'eO', 'Obrona', ['Obrony'], ['<td class="c">' + T.def + '</td>']) + '</div></div>';
+}
+function setTilesHTML(m) {
+  return '<div class="setgrid">' + setsOf(m).map((s, i) => {
+    const sc = setScore(s);
+    return '<div class="stile' + resCls(sc) + '"><span>Set ' + (i + 1) + '</span><strong>' + sc[0] + ':' + sc[1] + '</strong></div>';
+  }).join('') + '</div>';
+}
+function resultCardHTML(m) {
+  const r = matchResult(m);
+  const rt = r[0] > r[1] ? '<span class="rt c-good">Wygrana</span>' : r[0] < r[1] ? '<span class="rt c-bad">Przegrana</span>' : '<span class="rt mut">Remis</span>';
+  return '<section class="card mres" aria-label="Wynik meczu"><div class="mres-h"><div><strong>' + r[0] + ' : ' + r[1] + '</strong>' + rt + '</div>' +
+    '<span>' + esc(vsTxt(m)) + '</span></div>' + setTilesHTML(m) + '</section>';
+}
+function matchPickHTML(list) {
+  if (!list.length) return '';
+  return '<section class="st-sec" aria-labelledby="stMl"><span class="lab" id="stMl">Zakończone mecze</span><div class="card mpick">' + list.map(m => {
+    const r = matchResult(m);
+    const st = setsTxt(setsOf(m));
+    return '<button type="button" data-act="stpick" data-id="m" data-v="' + esc(m.id) + '"><span class="res' + resCls(r) + '">' + r[0] + ':' + r[1] + '</span>' +
+      '<span class="mrow-t"><b>' + esc(m.opp) + '</b><span>' + esc(matchDate(m) + (st ? ' · ' + st : '')) + '</span></span>' + ICON.chev + '</button>';
+  }).join('') + '</div></section>';
+}
+function reasonsTable(id, title, list) {
+  const cnt = {};
+  let none = 0;
+  list.forEach(p => { if (p.y) cnt[p.y] = (cnt[p.y] || 0) + 1; else none++; });
+  const keys = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b, 'pl'));
+  let rows = keys.map(k => '<tr><th scope="row">' + esc(k) + '</th><td class="n">' + cnt[k] + '</td></tr>').join('');
+  if (none > 0) rows += '<tr><th scope="row" class="mut">Brak informacji</th><td class="n">' + none + '</td></tr>';
+  if (!rows) rows = '<tr><td colspan="2" class="mut">Brak punktów.</td></tr>';
+  return '<section class="st-sec" aria-labelledby="' + id + '"><h3 id="' + id + '">' + title + '</h3><table class="t"><thead><tr>' +
+    '<th scope="col">Powód</th><th scope="col" class="n">Punkty</th></tr></thead><tbody>' + rows + '</tbody></table></section>';
+}
+function rotTable(S) {
+  return '<section class="st-sec" aria-labelledby="stRot"><h3 id="stRot">Każde ustawienie</h3><table class="t"><thead><tr>' +
+    '<th scope="col">Ustawienie</th><th scope="col" class="n">Side-out</th><th scope="col" class="n">Break</th><th scope="col" class="n">Bilans</th></tr></thead><tbody>' +
+    ROT_ORDER.map(r => {
+      const x = S.rs[r], b = rotBal(x);
+      return '<tr><th scope="row" class="rn">R' + r + '</th>' +
+        '<td class="n">' + pct(x.rw, x.rn) + ' <span class="ab">(' + x.rw + '/' + x.rn + ')</span></td>' +
+        '<td class="n">' + pct(x.sw, x.sn) + ' <span class="ab">(' + x.sw + '/' + x.sn + ')</span></td>' +
+        '<td class="n' + (b > 0 ? ' pos' : b < 0 ? ' neg' : '') + '">' + sgn(b) + '</td></tr>';
+    }).join('') + '</tbody></table></section>';
+}
+function recPointTable(pts) {
   const qs = { '-': [0, 0], '+': [0, 0], '#': [0, 0], none: [0, 0] };
   pts.filter(p => !p.s).forEach(p => {
-    const q = p.q === '!' ? '-' : (p.q in qs && p.q !== 'none' ? p.q : 'none');
+    const q = p.q === '!' ? '-' : (p.q === '-' || p.q === '+' || p.q === '#' ? p.q : 'none');
     qs[q][1]++;
     if (p.w === 1) qs[q][0]++;
   });
-  h += '<section class="st-sec"><h3>Przyjęcie a punkt</h3><div class="bars-wide">' +
-    [['-', '- Błąd'], ['+', '+ Pozytywne'], ['#', '# Idealne']].map(d => {
-      const v = qs[d[0]];
-      return bar(d[1], ratioW(v[0], v[1]), v[1] ? ratioTxt(v[0], v[1]) : 'brak');
-    }).join('') +
-    (qs.none[1] ? bar('Brak informacji', ratioW(qs.none[0], qs.none[1]), ratioTxt(qs.none[0], qs.none[1]), 'gr') : '') +
-    '</div></section>';
+  const row = (k, name, cls) => '<tr><th scope="row"' + (cls ? ' class="' + cls + '"' : '') + '>' + name + '</th><td class="n">' + qs[k][0] + '/' + qs[k][1] +
+    '</td><td class="n">' + pct(qs[k][0], qs[k][1]) + '</td></tr>';
+  return '<section class="st-sec" aria-labelledby="stQ"><h3 id="stQ">Przyjęcie a punkt</h3><table class="t"><thead><tr>' +
+    '<th scope="col">Przyjęcie</th><th scope="col" class="n">Wygrane</th><th scope="col" class="n">%</th></tr></thead><tbody>' +
+    row('-', 'Błąd') + row('+', 'Pozytywne') + row('#', 'Idealne') + (qs.none[1] ? row('none', 'Brak informacji', 'mut') : '') + '</tbody></table></section>';
+}
+function playersTable(rows) {
+  const T = psTotals([]);
+  const add = o => {
+    ['+', '0', '-', 'n'].forEach(k => { T.att[k] += o.att[k]; });
+    ['neg', 'poz', 'perf', 'n'].forEach(k => { T.rec[k] += o.rec[k]; });
+    ['err', 'poz', 'as', 'n'].forEach(k => { T.srv[k] += o.srv[k]; });
+    T.blk += o.blk; T.def += o.def; T.pts += o.pts;
+  };
+  const cells = o => '<td class="n">' + o.pts + '</td><td class="n d-only">' + o.att['+'] + '</td>' +
+    '<td class="n">' + pct(o.att['+'], o.att.n) + '</td><td class="n">' + pct(o.rec.poz + o.rec.perf, o.rec.n) + '</td>' +
+    '<td class="n">' + o.srv.as + '</td><td class="n d-only">' + pct(o.srv.poz + o.srv.as, o.srv.n) + '</td>' +
+    '<td class="n">' + o.blk + '</td><td class="n">' + o.def + '</td>';
+  const body = rows.map(x => {
+    add(x.o);
+    const pos = x.p ? posList(x.p).join(', ') : '';
+    return '<tr><th scope="row"><button type="button" class="plbtn" data-act="stpl" data-v="' + esc(x.id) + '">' + esc(stPlName(x.id)) + '</button></th>' +
+      '<td class="d-only">' + esc(pos) + '</td>' + cells(x.o) + '</tr>';
+  }).join('');
+  const hd = (m, d, cls) => '<th scope="col" class="' + (cls || 'n') + '"><span class="m-only">' + m + '</span><span class="d-only">' + d + '</span></th>';
+  return '<section class="st-sec" aria-labelledby="stPl"><h3 id="stPl">Zawodnicy</h3><table class="t tight ptab"><thead><tr>' +
+    '<th scope="col">Zawodnik</th><th scope="col" class="d-only">Pozycja</th>' + hd('Pkt', 'Pkt') + '<th scope="col" class="n d-only">Atak +1</th>' +
+    hd('Atak', 'Atak skut.') + hd('Przyj.', 'Przyj. dobre') + hd('Asy', 'Asy') + '<th scope="col" class="n d-only">Zagr. % pozyt.</th>' +
+    hd('Blok', 'Blok') + hd('Obr.', 'Obrony') + '</tr></thead><tbody>' + body + '</tbody>' +
+    '<tfoot><tr><th scope="row">Razem</th><td class="d-only"></td>' + cells(T) + '</tr></tfoot></table>' +
+    '<p class="cap">Atak i przyjęcie w % skuteczności, blok i obrona: liczba. Kliknij zawodnika, żeby zobaczyć szczegóły.</p></section>';
+}
+function noDataHTML(who) {
+  return '<p class="empty">' + (who ? 'Brak akcji tego zawodnika w tym zakresie. ' : 'Brak danych. ') +
+    'Nagrajcie mecz albo sparing w zakładce <a href="#mecz">Mecze</a>, a tu zobaczycie, w którym ustawieniu tracicie najwięcej punktów.</p>';
+}
 
-  h += '<section class="st-sec"><h3>Skąd nasze punkty</h3>' + reasonsHTML(pts.filter(p => p.w === 1), '') + '</section>';
-  h += '<section class="st-sec"><h3>Skąd punkty rywala</h3>' + reasonsHTML(pts.filter(p => p.w === 0), 'or') + '</section></div>';
+/* Widok „Wszyscy zawodnicy” */
+function statsAllHTML(ms, m1, done) {
+  const S = teamStats(ms);
+  const T = psTotals(S.pss);
+  if (!S.pts.length && !S.pss.length) return (m1 ? '<div class="stgrid one">' + resultCardHTML(m1) + '</div>' : matchPickHTML(done)) + noDataHTML(false);
+  let h = '<div class="stgrid">';
+  h += m1 ? resultCardHTML(m1) : (done.length ? matchPickHTML(done) : '');
+  h += '<section class="st-sec" aria-labelledby="stSum"><span class="lab" id="stSum">' + (m1 ? 'Podsumowanie meczu' : 'Podsumowanie') + '</span><div class="tiles t4">' +
+    '<div class="tile"><span class="tl">Ataki</span><span class="tn">' + T.att['+'] + '</span></div>' +
+    '<div class="tile"><span class="tl">Asy</span><span class="tn">' + T.srv.as + '</span></div>' +
+    '<div class="tile"><span class="tl">Bloki</span><span class="tn">' + T.blk + '</span></div>' +
+    '<div class="tile"><span class="tl">Obrony</span><span class="tn">' + T.def + '</span></div></div></section>';
+  // granatowa karta: najsłabsze i najlepsze ustawienie
+  const wd = rotsWithData(S.rs);
+  if (wd.length) {
+    let worst = wd[0], best = wd[0];
+    wd.forEach(r => { if (rotBal(S.rs[r]) < rotBal(S.rs[worst])) worst = r; if (rotBal(S.rs[r]) > rotBal(S.rs[best])) best = r; });
+    const half = (lab, r) => {
+      const b = rotBal(S.rs[r]);
+      return '<div><span class="lab">' + lab + '</span><span class="rv"><strong>R' + r + '</strong><span class="' + (b > 0 ? 'pos' : b < 0 ? 'neg' : '') + '">' + sgn(b) + '</span></span></div>';
+    };
+    h += '<section class="rotcard' + (worst === best ? ' one' : '') + '" aria-label="Ustawienia">' +
+      (worst === best ? half('Bilans', worst) : half('Najsłabsze', worst) + half('Najlepsze', best)) + '</section>';
+  }
+  h += '<div class="tiles">' +
+    '<div class="tile"><span class="tl">Side-out</span><span class="tn c-blue">' + pct(S.rw, S.rn) + '</span><span class="tc">' + S.rw + '/' + S.rn + ' przyjęć</span></div>' +
+    '<div class="tile"><span class="tl">Break</span><span class="tn c-brk">' + pct(S.sw, S.sn) + '</span><span class="tc">' + S.sw + '/' + S.sn + ' zagrywek</span></div>' +
+    '<div class="tile"><span class="tl">Akcje</span><span class="tn">' + S.pts.length + '</span><span class="tc">' + plMecz(S.nm) + '</span></div></div>';
+  h += '</div>';
+  h += '<section class="st-sec" aria-labelledby="stEg" style="margin-bottom:14px"><h3 id="stEg">Elementy gry</h3>' + egHTML(T, 'a') + '</section>';
+  h += '<div class="stgrid">' + rotTable(S) + '<div class="stack">' +
+    reasonsTable('stR1', 'Skąd nasze punkty', S.pts.filter(p => p.w === 1)) +
+    reasonsTable('stR2', 'Skąd punkty rywala', S.pts.filter(p => p.w === 0)) +
+    recPointTable(S.pts) + '</div></div>';
+  const rows = playerStats(S.pss);
+  if (rows.length) h += playersTable(rows);
+  return h;
+}
+
+/* Widok jednego zawodnika */
+function statsPlayerHTML(pid, ms, m1) {
+  const mine = x => (pid === '__del' ? !D.players[x.p] : x.p === pid);
+  const S = teamStats(ms);
+  const pss = S.pss.filter(mine);
+  let h = '';
+  if (m1) {
+    const r = matchResult(m1);
+    h += '<section class="card plbar" aria-label="Mecz"><span class="res' + resCls(r) + '">' + r[0] + ':' + r[1] + '</span>' +
+      '<span class="pt"><b>' + esc(vsTxt(m1)) + '</b><span>' + esc(setsTxt(setsOf(m1))) + '</span></span></section>';
+  }
+  if (!pss.length) return '<div class="stack">' + h + noDataHTML(true) + '</div>';
+  const T = psTotals(pss);
+  const per = ms.map(m => ({ m, o: psTotals(setsOf(m).reduce((a, s) => a.concat(arr(s.ps).filter(x => isObj(x) && mine(x))), [])) }))
+    .filter(x => x.o.att.n + x.o.rec.n + x.o.srv.n + x.o.blk + x.o.def > 0);
+  h += '<div class="tiles">' +
+    '<div class="tile"><span class="tl">Punkty</span><span class="tn">' + T.pts + '</span><span class="tc">' + esc(m1 ? 'vs ' + m1.opp : plMecz(per.length)) + '</span></div>' +
+    '<div class="tile"><span class="tl">Atak</span><span class="tn c-blue">' + pct(T.att['+'], T.att.n) + '</span><span class="tc">' + T.att['+'] + '/' + T.att.n + ' skut.</span></div>' +
+    '<div class="tile"><span class="tl">Przyjęcie</span><span class="tn c-good">' + pct(T.rec.poz + T.rec.perf, T.rec.n) + '</span><span class="tc">' + (T.rec.poz + T.rec.perf) + '/' + T.rec.n + ' dobre</span></div></div>';
+  h += '<section class="st-sec" aria-labelledby="stEgP"><h3 id="stEgP">Elementy gry</h3>' + egHTML(T, 'p') + '</section>';
+  if (!m1 && per.length) {
+    h += '<section class="card inm" aria-labelledby="stIn"><h3 id="stIn">W meczach</h3>' + per.map(x =>
+      '<button type="button" data-act="stpick" data-id="m" data-v="' + esc(x.m.id) + '"><span>' + esc(vsTxt(x.m)) + '</span><b>' + x.o.pts + ' pkt</b></button>').join('') + '</section>';
+  }
+  return '<div class="stack">' + h + '</div>';
+}
+
+/* Własne listy wyboru: Zawodnik i Mecz */
+function pickOpts(which) {
+  if (which === 'p') {
+    const o = [['', 'Wszyscy zawodnicy']].concat(players().map(p => [p.id, pshort(p)]));
+    const del = Object.values(D.matches).some(m => setsOf(m).some(s => arr(s.ps).some(x => isObj(x) && !D.players[x.p])));
+    if (del) o.push(['__del', 'Usunięty zawodnik']);
+    return o;
+  }
+  return [['', 'Wszystkie mecze']].concat(Object.values(D.matches).sort(byMatchDesc).map(m => [m.id, vsTxt(m)]));
+}
+function pickHTML(which, cap) {
+  const cur = which === 'p' ? UI.stP : UI.stM;
+  const opts = pickOpts(which);
+  const sel = opts.find(o => o[0] === cur) || opts[0];
+  const open = UI.stOpen === which;
+  const lid = 'pk' + which + 'L';
+  let h = '<button type="button" class="pk-btn" id="pk' + which + '" data-act="stopen" data-v="' + which + '" aria-haspopup="listbox" aria-expanded="' + open + '"' +
+    (open ? ' aria-controls="' + lid + '"' : '') + '><span class="pk-txt"><span class="pk-cap">' + cap + '</span><span class="pk-val">' + esc(sel[1]) + '</span></span>' + ICON.down + '</button>';
+  if (open) {
+    h += '<ul class="pk-list" id="' + lid + '" role="listbox" aria-label="' + cap + '">' + opts.map(o =>
+      '<li role="option" tabindex="-1" data-act="stpick" data-id="' + which + '" data-v="' + esc(o[0]) + '" aria-selected="' + (o[0] === sel[0]) + '">' + esc(o[1]) + '</li>').join('') + '</ul>';
+  }
+  return h;
+}
+function pickKeys(e) {
+  if (UI.tab !== 'statystyki' || !e.target || !e.target.closest) return;
+  const t = e.target;
+  const btn = t.closest('.pk-btn');
+  if (btn && !UI.stOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); stOpen(btn.dataset.v); return; }
+  if (!UI.stOpen) return;
+  if (e.key === 'Escape') { e.preventDefault(); stClose(true); return; }
+  if (e.key === 'Tab') { stClose(false); return; }
+  const list = $('.pk-list');
+  if (!list) return;
+  const opts = $$('[role="option"]', list);
+  let i = opts.indexOf(t.closest('[role="option"]'));
+  if (e.key === 'ArrowDown') i = i < 0 ? 0 : Math.min(opts.length - 1, i + 1);
+  else if (e.key === 'ArrowUp') i = i < 0 ? opts.length - 1 : Math.max(0, i - 1);
+  else if (e.key === 'Home') i = 0;
+  else if (e.key === 'End') i = opts.length - 1;
+  else if ((e.key === 'Enter' || e.key === ' ') && i >= 0) { e.preventDefault(); opts[i].click(); return; }
+  else return;
+  e.preventDefault();
+  if (opts[i]) opts[i].focus();
+}
+function stOpen(which) {
+  UI.stOpen = which;
+  UI.focus = '#pk' + which + 'L [aria-selected="true"]';
+  renderView('statystyki', true);
+}
+function stClose(toBtn) {
+  const w = UI.stOpen;
+  UI.stOpen = null;
+  if (toBtn && w) UI.focus = '#pk' + w;
+  renderView('statystyki', true);
+}
+ACT.stopen = el => { if (UI.stOpen === el.dataset.v) stClose(true); else stOpen(el.dataset.v); };
+ACT.stpick = el => {
+  const which = el.dataset.id, v = el.dataset.v || '';
+  if (which === 'p') UI.stP = v; else UI.stM = v;
+  UI.stOpen = null;
+  UI.focus = '#pk' + which;
+  refresh();
+};
+ACT.stpl = el => { UI.stP = el.dataset.v || ''; UI.stOpen = null; UI.focus = '#pkp'; refresh(); window.scrollTo({ top: 0, behavior: 'auto' }); };
+
+VIEWS.statystyki = function () {
+  if (UI.stM && !D.matches[UI.stM]) UI.stM = '';
+  if (UI.stP && UI.stP !== '__del' && !D.players[UI.stP]) UI.stP = '';
+  const all = Object.values(D.matches).sort(byMatchDesc);
+  const m1 = UI.stM ? D.matches[UI.stM] : null;
+  const ms = m1 ? [m1] : all;
+  const done = all.filter(m => m.done);
+  let h = '<div class="sthead"><h2 class="st-title" id="stTitle">Statystyki</h2><div class="picks">' +
+    '<div class="pk">' + pickHTML('p', 'Zawodnik') + '</div><div class="pk">' + pickHTML('m', 'Mecz') + '</div></div></div>';
+  h += UI.stP ? statsPlayerHTML(UI.stP, ms, m1) : statsAllHTML(ms, m1, done);
   $('#b-statystyki').innerHTML = h;
 };
-CHG.scope = el => { UI.scope = el.value; refresh(); };
 
 /* =====================================================================
    ETAP 6: zakładka „Highlights”
@@ -2497,7 +2859,7 @@ function hfHTML() {
   else note = 'Film zapisze się tylko na tym urządzeniu. Żeby zobaczyła go cała drużyna, dodaj link (YouTube, Google Drive).';
   const subLabel = UI.hbusy ? 'Wysyłanie filmu…' : isFile ? 'Wgraj film' : 'Dodaj link';
   return '<form id="hf" class="form" novalidate autocomplete="off">' +
-    '<div class="seg" role="group" aria-label="Rodzaj filmu">' +
+    '<div class="seg segk" role="group" aria-label="Rodzaj filmu">' +
     '<button type="button" data-act="hkind" data-v="file" aria-pressed="' + isFile + '"' + (none || UI.hbusy ? ' disabled' : '') + '>Plik wideo</button>' +
     '<button type="button" data-act="hkind" data-v="link" aria-pressed="' + !isFile + '"' + (UI.hbusy ? ' disabled' : '') + '>Link</button></div>' +
     '<div class="filepick"' + (isFile ? '' : ' hidden') + '><button type="button" data-act="hpick"' + (UI.hbusy ? ' disabled' : '') + '>Wybierz film</button>' +
@@ -2512,7 +2874,7 @@ function hfHTML() {
     '<label>Mecz<select name="match"><option value="">Bez meczu</option>' +
     ms.map(m => '<option value="' + esc(m.id) + '"' + (am && m.id === am.id ? ' selected' : '') + '>' + esc(matchLabel(m)) + '</option>').join('') + '</select></label>' +
     '</div><div class="fbtns"><button type="submit" class="btn primary"' + (UI.hbusy || (isFile && UI.assetMode === 'checking') ? ' disabled' : '') + '>' + subLabel + '</button>' +
-    '<button type="button" class="x" data-act="hclose">Anuluj</button></div>' +
+    '<button type="button" class="x mutx" data-act="hclose">Anuluj</button></div>' +
     '<p class="note">' + note + '</p></form>';
 }
 
@@ -2533,7 +2895,7 @@ function clipCard(c) {
   let win = '';
   if (c.src === 'link') {
     const u = safeHttps(c.url);
-    if (u) win = '<a class="hlink" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><span class="pl">' + ICON.play + '</span><span class="ot">Otwórz film</span><span class="host">' + esc(hostOf(u)) + '</span></a>';
+    if (u) win = '<a class="hlink" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><span class="plc">' + ICON.playFill + '</span><span class="ot">Otwórz film</span><span class="host">' + esc(hostOf(u)) + '</span></a>';
   } else if (c.src === 'asset') {
     const u = assetUrl(c.url);
     if (u) win = '<video controls preload="metadata" playsinline src="' + esc(u) + '"></video>';
@@ -2547,6 +2909,8 @@ function clipCard(c) {
     if (u) win = '<video controls preload="metadata" playsinline src="' + esc(u) + '"></video>';
     else if (u === false) win = '<p class="msg">Ten film jest zapisany tylko na urządzeniu, z którego go wgrano.</p>';
   }
+  // plik wideo: duże białe kółko odtwarzania, zanim film ruszy
+  if (/^<video/.test(win)) win += '<button type="button" class="hplay" data-act="hplay" aria-label="' + esc('Odtwórz film: ' + (c.title || 'Film')) + '"><span class="plc">' + ICON.playFill + '</span></button>';
   const m = c.match && D.matches[c.match];
   const me = meId();
   const canDel = !!me && (me === 'trener' || me === c.by);
@@ -2555,17 +2919,123 @@ function clipCard(c) {
   el.innerHTML = '<div class="hwin">' + win + '</div><div class="hbody">' +
     ((c.kind || m) ? '<div class="hmeta">' + (c.kind ? '<span class="hpill">' + esc(c.kind) + '</span>' : '') + (m ? '<span>' + esc(matchLabel(m)) + '</span>' : '') + '</div>' : '') +
     '<h3>' + esc(c.title || 'Film') + '</h3>' +
-    '<div class="hwho">' + esc(c.player ? pshort(P(c.player)) : 'Cała drużyna') + (c.src === 'local' ? ' <span class="mut">· tylko na tym urządzeniu</span>' : '') + '</div>' +
-    '<div class="hfoot"><span>Dodał(a): ' + esc(by) + (when ? ' · ' + esc(when) : '') + '</span>' +
-    (canDel ? '<button type="button" class="x" data-act="hdel" data-id="' + esc(c.id) + '" data-cf>Usuń</button>' : '') + '</div></div>';
+    '<div class="hfoot"><span><b>' + esc(c.player ? pshort(P(c.player)) : 'Cała drużyna') + '</b> · dodał(a) ' + esc(by) + (when ? ', ' + esc(when) : '') +
+    (c.src === 'local' ? ' · tylko na tym urządzeniu' : '') + '</span>' +
+    (canDel ? '<button type="button" class="x" data-act="hdel" data-id="' + esc(c.id) + '" data-cf>Usuń</button>' : '') + '</div>' +
+    '<section class="hcom" aria-label="Komentarze"><div class="hcom-l"></div><div class="hcom-f"></div></section></div>';
   el._sig = clipSig(c);
   return el;
 }
 
+/* Komentarze pod filmem: trener przypięty na górze (od najnowszego), potem reszta (od najstarszego).
+   Sekcja odświeża się sama, bez przerysowania karty i filmu; pole do pisania zostaje nietknięte. */
+const hasOwn = (o, k) => isObj(o) && Object.prototype.hasOwnProperty.call(o, k);
+const isCom = x => isObj(x) && typeof x.clip === 'string' && typeof x.by === 'string' && typeof x.text === 'string';
+const comAt = x => (isFinite(+x.at) ? +x.at : 0);
+function comsByClip() {
+  const m = new Map();
+  Object.values(D.comments).forEach(x => {
+    if (!isCom(x)) return;
+    if (!m.has(x.clip)) m.set(x.clip, []);
+    m.get(x.clip).push(x);
+  });
+  return m;
+}
+function comItem(x, me, pin) {
+  const who = pin ? 'Trener' : P(x.by) ? pshort(P(x.by)) : 'Były zawodnik';
+  const when = comAt(x) ? dayMon(ymd(new Date(comAt(x)))) : '';
+  const can = !!me && (me === 'trener' || me === x.by);
+  return '<li class="hc' + (pin ? ' pin' : '') + '"><div class="hc-top"><b>' + (pin ? ICON.pin : '') + esc(who) + '</b>' +
+    '<span class="mut">' + (pin ? '· przypięte ' : '') + (when ? '· ' + esc(when) : '') + '</span>' +
+    (can ? '<button type="button" class="x" data-act="cdel" data-id="' + esc(x.id) + '" data-cf>Usuń</button>' : '') +
+    '</div><p class="hc-t">' + esc(x.text) + '</p></li>';
+}
+function hcomListHTML(c, list) {
+  if (!list.length) return '';
+  const me = meId();
+  const pins = list.filter(x => x.by === 'trener').sort((a, b) => comAt(b) - comAt(a));
+  const rest = list.filter(x => x.by !== 'trener').sort((a, b) => comAt(a) - comAt(b));
+  const all = !!UI.cAll[c.id];
+  const many = rest.length > 3;
+  const shown = many && !all ? rest.slice(-3) : rest;
+  return '<h4 class="hcom-h">Komentarze <span class="mut">' + list.length + '</span></h4>' +
+    (pins.length ? '<ul class="hcl">' + pins.map(x => comItem(x, me, true)).join('') + '</ul>' : '') +
+    (many ? '<button type="button" class="hcom-more" data-act="cmore" data-id="' + esc(c.id) + '" aria-expanded="' + all + '">' +
+      (all ? 'Zwiń' : 'Pokaż wszystkie (' + rest.length + ')') + '</button>' : '') +
+    (shown.length ? '<ul class="hcl">' + shown.map(x => comItem(x, me, false)).join('') + '</ul>' : '');
+}
+function hcomFormHTML(c) {
+  return '<form class="hcf" data-sub="hcom" data-clip="' + esc(c.id) + '" novalidate autocomplete="off">' +
+    '<input class="hcin" name="text" maxlength="300" placeholder="Napisz komentarz…" data-chg="hcin" data-id="' + esc(c.id) + '">' +
+    '<button type="submit" class="hcsend" disabled>Wyślij</button></form>';
+}
+function hcomBtn(f) {
+  if (!f || !f.elements || !f.elements.text) return;
+  const b = $('.hcsend', f);
+  if (b) b.disabled = !!UI.cBusy[f.dataset.clip] || !f.elements.text.value.trim();
+}
+function renderComs(el, c, list) {
+  const l = $('.hcom-l', el), f = $('.hcom-f', el);
+  if (!l || !f) return;
+  const h = hcomListHTML(c, list);
+  if (l._html !== h) { l.innerHTML = h; l._html = h; }
+  const me = meId();
+  const k = me ? 'f' : 'n';
+  if (f._k !== k) {
+    f.innerHTML = me ? hcomFormHTML(c) : '<p class="hcom-no">Wybierz, kim jesteś, w zakładce <a href="#wiecej">Więcej</a>, żeby komentować.</p>';
+    f._k = k;
+  }
+  const inp = $('.hcin', f);
+  if (inp) {
+    const lab = 'Komentarz do filmu ' + (c.title || 'Film');
+    if (inp.getAttribute('aria-label') !== lab) inp.setAttribute('aria-label', lab);
+    hcomBtn(inp.form);
+  }
+}
+function comForm(clipId) {
+  return $$('#hgrid .hcf').find(f => f.dataset.clip === clipId) || null;
+}
+SUB.hcom = async f => {
+  const id = f.dataset.clip;
+  const inp = f.elements.text;
+  if (!inp || UI.cBusy[id]) return;
+  const text = inp.value.trim();
+  const me = meId();
+  if (!text || text.length > 300 || !me || !hasOwn(D.clips, id)) return;
+  UI.cBusy[id] = true;
+  hcomBtn(f);
+  let ok;
+  try { ok = await put('comments', uid(), { clip: id, by: me, text, at: Date.now() }); } catch (e) { ok = false; }
+  delete UI.cBusy[id];
+  const cur = comForm(id);               // karta mogła zostać w międzyczasie przerysowana
+  if (ok === false) {
+    toast('Nie udało się dodać komentarza.');
+  } else if (cur) {
+    const ci = cur.elements.text;
+    if (ci.value.trim() === text) ci.value = '';
+    const a = document.activeElement;
+    if (!a || a === document.body || cur.contains(a)) { try { ci.focus({ preventScroll: true }); } catch (e) { ci.focus(); } }
+  }
+  if (cur) hcomBtn(cur);
+};
+ACT.cdel = async el => {
+  const x = D.comments[el.dataset.id];
+  if (!x) return;
+  let ok;
+  try { ok = await del('comments', x.id); } catch (e) { ok = false; }
+  if (ok === false) toast('Nie udało się usunąć komentarza. Może go usunąć tylko autor albo trener.');
+};
+ACT.cmore = el => {
+  const id = el.dataset.id;
+  if (UI.cAll[id]) delete UI.cAll[id];
+  else UI.cAll[id] = true;
+  refresh();
+};
+
 VIEWS.highlights = function () {
   checkAssets();
   const plus = $('#plush');
-  setPlus(plus, UI.hfOpen, ['Dodaj film', 'Zamknij dodawanie filmu']);
+  setPlus(plus, UI.hfOpen);
   plus.disabled = UI.hbusy;
   const wrap = $('#hfWrap');
   const fh = UI.hfOpen ? hfHTML() : '';
@@ -2576,33 +3046,42 @@ VIEWS.highlights = function () {
   clips.forEach(c => { const k = c.player || '__team'; groups[k] = (groups[k] || 0) + 1; });
   const keys = Object.keys(groups);
   if (UI.hfilter && !groups[UI.hfilter]) UI.hfilter = '';
+  if (UI.hmatch && !D.matches[UI.hmatch]) UI.hmatch = null;
+  const hm = UI.hmatch && D.matches[UI.hmatch];
   const filt = $('#hfilt');
   let fhtml = '';
-  if (keys.length >= 2) {
+  if (keys.length >= 2 || hm) {
     const pk = keys.filter(k => k !== '__team');
     const known = players().map(p => p.id).filter(id => groups[id]);
     const unknown = pk.filter(k => !D.players[k]);
     const pill = (v, label, n) => '<button type="button" class="chip" data-act="hfilt" data-v="' + esc(v) + '" aria-pressed="' + (UI.hfilter === v) + '">' + esc(label) + ' <span>' + n + '</span></button>';
-    fhtml = '<div class="hfilt" role="group" aria-label="Filtr filmów">' + pill('', 'Wszystkie', clips.length) +
-      known.map(id => pill(id, pshort(P(id)), groups[id])).join('') +
-      unknown.map(id => pill(id, 'Usunięty zawodnik', groups[id])).join('') +
-      (groups.__team ? pill('__team', 'Cała drużyna', groups.__team) : '') + '</div>';
+    fhtml = '<div class="pills" role="group" aria-label="Filtr filmów">' +
+      (hm ? '<button type="button" class="chip mf" data-act="hmatchx" aria-label="' + esc('Filtr meczu vs ' + hm.opp + ', usuń filtr') + '">' + esc('vs ' + hm.opp) + ' ' + ICON.close + '</button>' : '') +
+      (keys.length >= 2 ? pill('', 'Wszystkie', clips.length) +
+        known.map(id => pill(id, pshort(P(id)), groups[id])).join('') +
+        unknown.map(id => pill(id, 'Usunięty zawodnik', groups[id])).join('') +
+        (groups.__team ? pill('__team', 'Cała drużyna', groups.__team) : '') : '') + '</div>';
   }
   if (filt._html !== fhtml) { filt.innerHTML = fhtml; filt._html = fhtml; }
 
-  const vis = UI.hfilter ? clips.filter(c => (c.player || '__team') === UI.hfilter) : clips;
+  const vis = clips.filter(c => (!UI.hfilter || (c.player || '__team') === UI.hfilter) && (!hm || c.match === hm.id));
   const grid = $('#hgrid');
   const existing = {};
   $$('.hcard', grid).forEach(el => { existing[el.dataset.id] = el; });
+  const coms = comsByClip();
   vis.forEach((c, i) => {
     let el = existing[c.id];
     if (c.src === 'sb' && store.mode === 'supabase' && typeof c.path === 'string') signedUrl(c.path);   // odnawia adres przed wygaśnięciem
     const sig = clipSig(c);
     if (el && el._sig !== sig && !isPlaying(el)) {      // grający film nie przerywa się
       const nel = clipCard(c);
+      renderComs(nel, c, coms.get(c.id) || []);
+      const oi = $('.hcin', el), ni = $('.hcin', nel);   // niewysłany komentarz przechodzi do nowej karty
+      if (oi && ni && oi.value) ni.value = oi.value;
       grid.replaceChild(nel, el);
       el = nel;
     } else if (!el) el = clipCard(c);
+    renderComs(el, c, coms.get(c.id) || []);           // sama sekcja komentarzy, bez ruszania filmu
     delete existing[c.id];
     const at = grid.children[i];
     if (at !== el) grid.insertBefore(el, at || null);
@@ -2622,6 +3101,16 @@ ACT.hclose = () => { if (UI.hbusy) return; UI.hfOpen = false; UI.hfile = null; U
 ACT.hkind = el => { UI.hkind = el.dataset.v === 'link' ? 'link' : 'file'; refresh(); };
 ACT.hpick = () => { const i = $('#hfile'); if (i) i.click(); };
 CHG.hfile = el => { UI.hfile = (el.files && el.files[0]) || null; refresh(); };
+ACT.hmatchx = () => { UI.hmatch = null; refresh(); };
+ACT.hplay = el => {
+  const w = el.closest('.hwin');
+  const v = w && $('video', w);
+  if (!v) return;
+  w.classList.add('started');
+  try { v.focus({ preventScroll: true }); } catch (e) { v.focus(); }
+  const p = v.play();
+  if (p && p.catch) p.catch(() => { /* przeglądarka może zablokować; zostają kontrolki */ });
+};
 ACT.hfilt = el => { const v = el.dataset.v; UI.hfilter = UI.hfilter === v ? '' : v; refresh(); };
 function hfDone(msg) {
   UI.hfOpen = false; UI.hfile = null; UI.hfilter = ''; UI.noRestore = 'hf';
@@ -2637,7 +3126,7 @@ SUB.hf = async f => {
     const url = safeHttps(f.url.value.trim());
     if (!url) { toast('Wklej link zaczynający się od https://'); f.url.focus(); return; }
     put('clips', uid(), Object.assign(base, { title: title0 || 'Film', src: 'link', url }));
-    hfDone('Dodano link do Highlights.');
+    hfDone('Dodano link do filmu.');
     return;
   }
   const file = UI.hfile;
@@ -2680,7 +3169,7 @@ SUB.hf = async f => {
       throw new Error('nostore');
     }
     UI.hbusy = false;
-    hfDone('Film dodany do Highlights.');
+    hfDone('Dodano film.');
   } catch (e) {
     UI.hbusy = false;
     const code = e && e.code;
@@ -2715,6 +3204,11 @@ ACT.hdel = async el => {
     }
     const ok = await del('clips', c.id);
     if (ok === false) throw new Error('del');
+    // komentarze filmu: lokalnie i we wspólnej bazie usuwa je strona, w Supabase wyzwalacz w bazie
+    if (store.mode !== 'supabase') {
+      Object.values(D.comments).forEach(x => { if (isObj(x) && x.clip === c.id) del('comments', x.id); });
+    }
+    delete UI.cAll[c.id];
     toast('Usunięto film.');
   } catch (e) {
     toast(store.mode === 'supabase'
@@ -2735,16 +3229,36 @@ function evfHTML() {
     '<label>Miejsce<input name="place" maxlength="120" placeholder="hala, adres"></label>' +
     '<label>Uwagi<input name="note" maxlength="200" placeholder="zbiórka 30 min wcześniej"></label>' +
     '</div><div class="fbtns"><button type="submit" class="btn primary">Dodaj</button>' +
-    '<button type="button" class="x" data-act="evclose">Anuluj</button></div></form>';
+    '<button type="button" class="x mutx" data-act="evclose">Anuluj</button></div></form>';
 }
-function evHTML(e) {
-  const d = parseYmd(e.date);
-  const me = meId();
+/* Obecność na wydarzeniu: kto będzie, kto nie, ilu bez odpowiedzi */
+function attOf(e) {
   const att = isObj(e.att) ? e.att : {};
   const pl = players();
   const yes = pl.filter(p => att[p.id] === 'tak');
   const no = pl.filter(p => att[p.id] === 'nie');
-  const rest = pl.length - yes.length - no.length;
+  const rest = pl.filter(p => att[p.id] !== 'tak' && att[p.id] !== 'nie');
+  return { att, yes, no, rest };
+}
+/* Granatowa karta najbliższego wydarzenia; z przyciskami Będę / Nie będę dla zawodnika */
+function nearHTML(e, lab, withAtt) {
+  const me = meId();
+  let h = '<section class="navy" aria-labelledby="nearL"><span class="lab" id="nearL">' + lab + '</span><div class="near"><div class="near-t"><strong>' + esc(evDisplayName(e)) + '</strong>' +
+    '<span>' + esc(dayMon(e.date) + (e.time ? ' · ' + e.time : '') + (e.place ? ' · ' + e.place : '')) + '</span></div>' +
+    '<span class="near-big">' + esc(capFirst(relDays(e))) + '</span></div>';
+  if (withAtt && me && me !== 'trener') {
+    const mine = me ? attOf(e).att[me] : '';
+    h += '<div class="two att2" role="group" aria-label="Obecność">' +
+      '<button type="button" data-act="att" data-id="' + esc(e.id) + '" data-v="tak" aria-pressed="' + (mine === 'tak') + '">Będę</button>' +
+      '<button type="button" data-act="att" data-id="' + esc(e.id) + '" data-v="nie" aria-pressed="' + (mine === 'nie') + '">Nie będę</button></div>';
+  }
+  return h + '</section>';
+}
+function evHTML(e) {
+  const d = parseYmd(e.date);
+  const me = meId();
+  const A = attOf(e);
+  const att = A.att, yes = A.yes, no = A.no, rest = A.rest.length;
   const type = TYPE_NAME[e.type] ? e.type : 'inne';
   let h = '<li><div class="ev-date">' +
     '<span class="d">' + (d ? d.getDate() : '–') + '</span>' +
@@ -2776,12 +3290,26 @@ VIEWS.kalendarz = function () {
   const evs = Object.values(D.events);
   const up = evs.filter(e => (e.date || '') >= t).sort(byEvKey);
   const past = evs.filter(e => (e.date || '') < t).sort((a, b) => byEvKey(b, a));
-  let h = UI.evOpen ? evfHTML() : '';
+  let h = '<div class="kal"><div class="kal-main">' + (UI.evOpen ? evfHTML() : '');
   h += up.length ? '<ul class="list evs">' + up.map(evHTML).join('') + '</ul>'
-    : edit ? '<p class="empty">Brak nadchodzących wydarzeń. Kliknij <b>+</b> w prawym górnym rogu, żeby dodać trening albo mecz.</p>'
+    : edit ? '<p class="empty">Brak nadchodzących wydarzeń. Kliknij <b>Dodaj wydarzenie</b>, żeby dodać trening albo mecz.</p>'
       : '<p class="empty">Brak nadchodzących wydarzeń.</p>';
   if (past.length) h += '<details class="past" data-k="past"><summary>Minione (' + past.length + ')</summary><ul class="list evs">' + past.map(evHTML).join('') + '</ul></details>';
-  $('#b-kalendarz').innerHTML = h;
+  h += '</div>';
+  // komputer: z prawej najbliższy mecz i obecność na nim
+  const nm = up.find(e => e.type === 'mecz' || e.type === 'womy') || up[0];
+  if (nm) {
+    const A = attOf(nm);
+    const names = l => esc(l.map(pname).join(', ') || '—');
+    h += '<aside class="kal-side d-only" aria-label="Najbliższe wydarzenie">' +
+      nearHTML(nm, nm.type === 'mecz' || nm.type === 'womy' ? 'Najbliższy mecz' : 'Najbliżej', false) +
+      '<section class="card stack" aria-labelledby="atnH"><h3 id="atnH">Obecność</h3><div class="atn">' +
+      '<div><b class="c-good">' + A.yes.length + '</b><span>będzie</span></div><div><b class="c-bad">' + A.no.length + '</b><span>nie będzie</span></div>' +
+      '<div><b>' + A.rest.length + '</b><span>bez odpowiedzi</span></div></div>' +
+      '<p class="atnames"><b>Będą:</b> ' + names(A.yes) + '</p><p class="atnames"><b>Nie będzie:</b> ' + names(A.no) + '</p>' +
+      '<p class="atnames mut"><b>Bez odpowiedzi:</b> ' + names(A.rest) + '</p></section></aside>';
+  }
+  $('#b-kalendarz').innerHTML = h + '</div>';
 };
 ACT.plusc = () => { UI.evOpen = !UI.evOpen; if (UI.evOpen) UI.focus = '#evName'; refresh(); };
 ACT.evclose = () => { UI.evOpen = false; UI.focus = '#plusc'; refresh(); };
@@ -2799,7 +3327,7 @@ SUB.evf = f => {
 };
 ACT.att = el => {
   const me = meId();
-  if (!me) { toast('Najpierw wybierz u góry, kim jesteś.'); return; }
+  if (!me) { toast('Najpierw wybierz w zakładce Więcej, kim jesteś.'); return; }
   if (me === 'trener') return;
   const ev = D.events[el.dataset.id];
   if (!ev) return;
@@ -2810,6 +3338,58 @@ ACT.att = el => {
   upd('events', ev.id, patch);
 };
 ACT.evdel = el => { if (canEdit()) del('events', el.dataset.id); };
+
+/* =====================================================================
+   ETAP 7b: ekran „Więcej” (#wiecej): kim jestem, najbliższe wydarzenie, linki, motyw
+   ===================================================================== */
+/* Wydarzenia w bieżącym tygodniu (od poniedziałku do niedzieli) */
+function eventsThisWeek() {
+  const t = parseYmd(today());
+  const mon = new Date(t);
+  mon.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+  const sun = new Date(mon);
+  sun.setDate(mon.getDate() + 6);
+  const a = ymd(mon), b = ymd(sun);
+  return Object.values(D.events).filter(e => e.date && e.date >= a && e.date <= b).length;
+}
+function meSelectHTML() {
+  const opts = [['', '— wybierz —']].concat(players().map(p => [p.id, plabel(p)]), [['trener', 'Trener']]);
+  const v = meId();
+  return '<label class="mesel">Jestem<select id="meSel" data-chg="me">' + opts.map(o =>
+    '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>';
+}
+VIEWS.wiecej = function () {
+  const mi = meInfo();
+  let h = '<div class="stack"><section class="card mecard" aria-label="Kim jestem"><span class="av" aria-hidden="true">' + avHTML(mi) + '</span>' +
+    '<span class="who"><strong>' + esc(mi.name || 'Kim jesteś?') + '</strong><span>' + esc(mi.sub || 'Wybierz siebie z listy.') + '</span></span>' +
+    (SB.on ? '<button type="button" data-act="logout">Wyloguj</button>' : meSelectHTML()) + '</section>' +
+    '<p class="statline" id="stat" aria-live="polite">' + esc(STAT[statKey] || '') + '</p>';
+  const ev = nextEvent();
+  if (ev) h += nearHTML(ev, 'Najbliżej', true);
+  const nw = eventsThisWeek();
+  const nr = Object.keys(D.rivals).length;
+  const np = players().length;
+  const row = (href, cls, icon, title, sub) => '<a href="#' + href + '"><span class="mi ' + cls + '">' + icon + '</span>' +
+    '<span class="lt"><b>' + title + '</b><span>' + esc(sub) + '</span></span>' + ICON.chev + '</a>';
+  h += '<nav class="card morelist" aria-label="Więcej zakładek">' +
+    row('kalendarz', 'blue', ICON.cal, 'Kalendarz i obecność', nw ? plural(nw, 'wydarzenie', 'wydarzenia', 'wydarzeń') + ' w tym tygodniu' : 'Brak wydarzeń') +
+    row('rywale', 'or', ICON.shield, 'Rywale', plural(nr, 'drużyna', 'drużyny', 'drużyn')) +
+    row('sklad', 'gr', ICON.team, 'Skład', plural(np, 'zawodnik', 'zawodników', 'zawodników')) +
+    (SB.on && isCoach() ? row('trener', 'gy', ICON.gear, 'Panel trenera', 'Konta, nazwa drużyny, kopia zapasowa') : '') + '</nav>';
+  const th = themeGet();
+  h += '<section class="st-sec" aria-labelledby="thL"><span class="lab" id="thL">Motyw</span><div class="seg theme" role="group" aria-labelledby="thL">' +
+    [['', 'Auto'], ['light', 'Jasny'], ['dark', 'Ciemny']].map(t =>
+      '<button type="button" data-act="theme" data-v="' + t[0] + '" aria-pressed="' + (th === t[0]) + '">' + t[1] + '</button>').join('') + '</div></section></div>';
+  $('#b-wiecej').innerHTML = h;
+};
+CHG.me = el => setMe(el.value);
+ACT.logout = () => logout();
+ACT.theme = el => {
+  const v = el.dataset.v === 'light' || el.dataset.v === 'dark' ? el.dataset.v : '';
+  if (v) lsSet(THEME_KEY, v); else lsDel(THEME_KEY);
+  themeApply(v);
+  refresh();
+};
 
 /* =====================================================================
    ETAP 8: zakładka „Rywale”
@@ -2829,23 +3409,23 @@ VIEWS.rywale = function () {
   let h = UI.rvOpen ? '<form id="rvf" class="form" autocomplete="off"><div class="fgrid">' +
     '<label>Nowa drużyna<input id="rvName" name="name" required maxlength="80" placeholder="np. SP 45 Mokotów"></label></div>' +
     '<div class="fbtns"><button type="submit" class="btn primary">Dodaj rywala</button>' +
-    '<button type="button" class="x" data-act="rvclose">Anuluj</button></div></form>' : '';
+    '<button type="button" class="x mutx" data-act="rvclose">Anuluj</button></div></form>' : '';
   const rs = Object.values(D.rivals).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pl'));
   if (!rs.length) {
-    h += edit ? '<p class="empty">Kliknij <b>+</b> w prawym górnym rogu, żeby dodać drużynę, z którą gracie na WOMY.</p>'
+    h += edit ? '<p class="empty">Kliknij <b>Dodaj rywala</b>, żeby dodać drużynę, z którą gracie na WOMY.</p>'
       : '<p class="empty">Trener nie dodał jeszcze rywali.</p>';
   } else if (edit) {
-    h += '<div class="rgrid">' + rs.map(r => '<article class="rcard"><div class="rh"><h3>' + esc(r.name) + '</h3>' +
+    h += '<div class="rgrid">' + rs.map(r => '<article class="card rcard"><div class="rh"><h3>' + esc(r.name) + '</h3>' +
       '<button type="button" class="x" data-act="rdel" data-id="' + esc(r.id) + '" data-cf>Usuń</button></div>' +
       RIV_F.map(f => '<label>' + f[1] + '<textarea data-chg="riv" data-id="' + esc(r.id) + '" data-f="' + f[0] + '" maxlength="4000"' +
         (f[2] ? ' placeholder="' + esc(f[2]) + '"' : '') + '>' + esc(r[f[0]] || '') + '</textarea></label>').join('') +
       '</article>').join('') + '</div>';
   } else {
     // tylko do odczytu: notatki jako tekst
-    h += '<div class="rgrid">' + rs.map(r => '<article class="rcard"><div class="rh"><h3>' + esc(r.name) + '</h3></div>' +
+    h += '<div class="rgrid">' + rs.map(r => '<article class="card rcard"><div class="rh"><h3>' + esc(r.name) + '</h3></div>' +
       RIV_F.map(f => {
         const t = String(r[f[0]] || '').trim();
-        return '<div class="rf"><span class="lab">' + f[1] + '</span><p' + (t ? '' : ' class="mut"') + '>' + esc(t || '—') + '</p></div>';
+        return '<div class="rf"><span class="rfl">' + f[1] + '</span><p' + (t ? '' : ' class="mut"') + '>' + esc(t || '—') + '</p></div>';
       }).join('') +
       '</article>').join('') + '</div>';
   }
@@ -2925,7 +3505,7 @@ function backupHTML() {
   const txt = SB.on
     ? 'Pobierz plik z całą drużyną (skład, kalendarz, mecze, rywale, lista filmów bez samych nagrań). „Wczytaj kopię” przenosi dane z pliku do bazy drużyny, np. z wersji strony bez logowania. Filmy dodane jako link przechodzą, wgrane pliki nie. Wpisy o tych samych nazwach zostaną nadpisane.'
     : 'Pobierz plik z całą drużyną (skład, kalendarz, mecze, rywale, lista filmów bez samych nagrań) i wyślij go innym, np. na grupie. Po wczytaniu pliku ich strona będzie miała te same dane. Wpisy o tych samych nazwach zostaną nadpisane.';
-  return '<section class="backup"><h3>Kopia zapasowa i przenoszenie danych</h3>' +
+  return '<section class="card backup"><h3>Kopia zapasowa i przenoszenie danych</h3>' +
     '<p>' + txt + '</p>' +
     '<div class="fbtns"><button type="button" data-act="bdl">Pobierz kopię (.json)</button>' +
     '<button type="button" data-act="bcopy">Kopiuj dane</button>' +
@@ -2947,9 +3527,9 @@ VIEWS.sklad = function () {
   if (!edit) { UI.luEdit = false; UI.pfOpen = false; UI.pEdit = null; }
   if (UI.pEdit && !D.players[UI.pEdit]) UI.pEdit = null;
   // w trybie supabase nazwa drużyny i kopia zapasowa są w Panelu trenera
-  let h = SB.on ? '<div class="sk-gap"></div>'
+  let h = SB.on ? ''
     : '<div class="teamname"><label>Nazwa drużyny<input id="teamIn" data-chg="team" maxlength="60" placeholder="np. SP 12 Warszawa" value="' + esc(cfg('team').name || '') + '"></label></div>';
-  h += '<div class="sk-cols"><div class="sk-col"><div class="sk-h"><h3>Ustawienie wyjściowe (R1)</h3>' +
+  h += '<div class="sk-cols"><div class="card sk-col"><div class="sk-h"><h3>Ustawienie wyjściowe (R1)</h3>' +
     (edit ? '<button type="button" class="pencil' + (UI.luEdit ? ' ok' : '') + '" id="luedit" data-act="luedit" aria-label="' +
       (UI.luEdit ? 'Zatwierdź ustawienie wyjściowe" title="Zatwierdź zmiany">' + ICON.check : 'Edytuj ustawienie wyjściowe" title="Edytuj ustawienie wyjściowe">' + ICON.pencil) +
       '</button>' : '') + '</div><dl class="lu">';
@@ -2959,19 +3539,18 @@ VIEWS.sklad = function () {
       : (p ? '<b>' + esc(plabel(p)) + '</b>' : '<span class="mut">nie przypisano</span>')) + '</dd></div>';
   });
   h += '</dl></div>';
-  h += '<div class="sk-col"><div class="sk-h"><h3>Zawodnicy (' + pl.length + ')</h3>' +
-    (edit ? '<button type="button" class="plus sm" id="plusp" data-act="pfopen" aria-expanded="' + UI.pfOpen + '" aria-label="' +
-      (UI.pfOpen ? 'Zamknij dodawanie zawodnika" title="Zamknij' : 'Dodaj zawodnika" title="Dodaj zawodnika') + '">' + ICON.plus + '</button>' : '') + '</div>';
+  h += '<div class="card sk-col"><div class="sk-h"><h3>Zawodnicy <span class="mut">(' + pl.length + ')</span></h3>' +
+    (edit ? '<button type="button" class="btn primary addbtn" id="plusp" data-act="pfopen" aria-expanded="' + UI.pfOpen + '">' + ICON.add + 'Dodaj<span class="sr"> zawodnika</span></button>' : '') + '</div>';
   if (UI.pfOpen) {
     h += '<form id="pf" class="form" autocomplete="off"><div class="fgrid pf-grid">' +
       '<label>Nr<input id="pfNum" name="num" inputmode="numeric" pattern="[0-9]*" maxlength="3"></label>' +
       '<label>Imię i nazwisko<input name="name" required maxlength="60"></label></div>' +
       '<div class="pf-pos"><span class="lab">Pozycje</span><div class="tgs" role="group" aria-label="Pozycje">' + posToggles('pfpos', '', UI.pfPos) + '</div></div>' +
       '<div class="fbtns"><button type="submit" class="btn primary">Dodaj zawodnika</button>' +
-      '<button type="button" class="x" data-act="pfclose">Zamknij</button></div></form>';
+      '<button type="button" class="x mutx" data-act="pfclose">Zamknij</button></div></form>';
   }
   if (!pl.length) {
-    h += edit ? '<p class="empty">Jeszcze nikogo. Kliknij <b>+</b> obok nagłówka, żeby dodać zawodników.</p>'
+    h += edit ? '<p class="empty">Jeszcze nikogo. Kliknij <b>Dodaj</b> obok nagłówka, żeby dodać zawodników.</p>'
       : '<p class="empty">Trener nie dodał jeszcze zawodników.</p>';
   } else h += '<ul class="list pl">' + pl.map(p => (UI.pEdit === p.id ? pEditHTML(p) : pRowHTML(p, edit))).join('') + '</ul>';
   h += '</div></div>';
@@ -3065,7 +3644,6 @@ ACT.pdel = el => {
   UI.pEdit = null;
   del('players', id);
   if (UI.me === id) { UI.me = ''; lsSet('me', ''); }
-  if (UI.morePlayer === id) UI.morePlayer = null;
   refresh();
 };
 
@@ -3120,12 +3698,12 @@ VIEWS.trener = function () {
   if (ACC.list && !ACC.loading && pl.some(p => !ACC.list[p.id]) && Date.now() - ACC.at > 3000) loadAccounts(true);   // nowy zawodnik
   const name = String(cfg('team').name || '');
   const busy = UI.tpBusy ? ' disabled' : '';
-  let h = '<section class="tp-sec"><h3>Drużyna</h3><div class="tp-team">' +
+  let h = '<section class="card tp-sec"><h3>Drużyna</h3><div class="tp-team">' +
     '<label class="tp-name">Nazwa drużyny<input id="teamIn" data-chg="team" maxlength="60" placeholder="np. SP 12 Warszawa" value="' + esc(name) + '"></label>' +
     '<label class="tp-login">Twój login<input data-chg="clogin" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(SB.ses.login || '') + '"></label></div>' +
     '<p class="note">Wszyscy logują się swoim loginem i własnym hasłem. Zawodnik za pierwszym razem wpisuje zamiast własnego hasła hasło grupowe. Loginy są unikalne na całej stronie.</p></section>';
 
-  h += '<section class="tp-sec"><h3>Hasła</h3><div class="tp-grid">' +
+  h += '<section class="card tp-sec"><h3>Hasła</h3><div class="tp-grid">' +
     '<form id="gpf" class="form" autocomplete="off"><h4>Zmień hasło grupowe</h4>' +
     '<label>Nowe hasło grupowe (min. 6 znaków)<input name="pw" minlength="6" maxlength="72" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>' +
     '<div class="fbtns"><button type="submit" class="btn primary"' + busy + '>Zmień hasło grupowe</button></div>' +
@@ -3139,7 +3717,7 @@ VIEWS.trener = function () {
     '<p class="note">Logujesz się loginem ' + esc(SB.ses.login || '') + '.</p></form>' +
     mailHTML(busy) + '</div></section>';
 
-  h += '<section class="tp-sec"><h3>Konta zawodników</h3>' +
+  h += '<section class="card tp-sec"><h3>Konta zawodników</h3>' +
     '<p class="note">Login nadaje się sam, gdy dodajesz zawodnika w Składzie (unikalny na całej stronie, więc czasem z inicjałem albo numerem). Podaj go zawodnikowi razem z hasłem grupowym. „Statystyk” może też zapisywać mecze. „Resetuj hasło” przywraca logowanie hasłem grupowym.</p>';
   if (!pl.length) h += '<p class="empty">Dodaj zawodników w zakładce <a href="#sklad">Skład</a>, a tu pojawią się ich konta.</p>';
   else if (!ACC.list) {
@@ -3150,8 +3728,8 @@ VIEWS.trener = function () {
 
   h += backupHTML();
 
-  h += '<section class="tp-sec tp-out"><h3>Konto</h3><div class="fbtns"><button type="button" data-act="logout">Wyloguj</button></div></section>' +
-    '<section class="tp-sec tp-danger"><h3>Usuń drużynę</h3>' +
+  h += '<section class="card tp-sec tp-out"><h3>Konto</h3><div class="fbtns"><button type="button" data-act="logout">Wyloguj</button></div></section>' +
+    '<section class="card tp-sec tp-danger"><h3>Usuń drużynę</h3>' +
     '<p>Usuwa wszystkie dane drużyny, pliki filmów oraz konta zawodników i trenera. Tego nie da się cofnąć.</p>' +
     '<form id="tdf" class="tdf" autocomplete="off"><label>Wpisz nazwę drużyny, żeby potwierdzić<input id="delName" name="confirm" maxlength="60" autocomplete="off"></label>' +
     '<button type="button" class="b-bad" data-act="tdel" data-cf data-confirm="Na pewno? Kliknij jeszcze raz"' + busy + '>' +
@@ -3351,7 +3929,7 @@ VIEWS.login = function () {
       '<form id="lnf" class="aform"><input name="user" autocomplete="username" value="' + esc(F.login) + '" hidden>' +
       '<label>Nowe hasło (min. 8 znaków)<input id="lnPw1" name="pw1" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>' +
       '<label>Powtórz hasło<input name="pw2" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>' +
-      '<div class="fbtns">' + authBtn('Zapisz hasło i wejdź') + '<button type="button" class="x" data-act="authgo" data-v="login">Anuluj</button></div></form>';
+      '<div class="fbtns">' + authBtn('Zapisz hasło i wejdź') + '<button type="button" class="x mutx" data-act="authgo" data-v="login">Anuluj</button></div></form>';
   } else if (s === 'create') {
     h += '<h2 id="h-login">Załóż drużynę</h2>' +
       '<p class="mut">Logujesz się swoim loginem i hasłem trenera. Zawodnicy dostaną od Ciebie swoje loginy i hasło grupowe.</p>' + authMsgHTML() +
@@ -3391,7 +3969,7 @@ VIEWS.login = function () {
       '<form id="lrf" class="aform">' +
       '<label>Nowe hasło (min. 8 znaków)<input id="lrPw1" name="pw1" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>' +
       '<label>Powtórz nowe hasło<input name="pw2" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>' +
-      '<div class="fbtns">' + authBtn('Zapisz hasło i wejdź') + '<button type="button" class="x" data-act="authcancelpw">Anuluj</button></div></form>';
+      '<div class="fbtns">' + authBtn('Zapisz hasło i wejdź') + '<button type="button" class="x mutx" data-act="authcancelpw">Anuluj</button></div></form>';
   } else {
     h += '<h2 id="h-login">Zaloguj się</h2>' + authMsgHTML() +
       '<form id="lpf" class="aform">' + loginField('lpLogin', 'Login', 'np. Ola') +
@@ -3604,6 +4182,11 @@ const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 function exportObj() {
   const data = {};
   COLLS.forEach(c => { data[c] = clone(store.data[c] || {}); });
+  // komentarze tylko do filmów, które też trafiają do kopii
+  Object.keys(data.comments).forEach(id => {
+    const x = data.comments[id];
+    if (!isObj(x) || typeof x.clip !== 'string' || !hasOwn(data.clips, x.clip)) delete data.comments[id];
+  });
   return { app: 'druzyna-siatkowka', version: 1, exported: new Date().toISOString(), data };
 }
 function copyText(txt) {
@@ -3672,6 +4255,7 @@ CHG.bfile = el => {
       Object.keys(src).forEach(id => {
         if (!ID_RE.test(id) || !isObj(src[id])) return;
         if (c === 'cfg' && id === 'receive') return;     // pozycje przyjęcia są stałe (tabela)
+        if (c === 'comments' && !importClipOk(obj, src[id].clip, false)) return;
         const doc = clone(src[id]);
         delete doc.id;
         put(c, id, doc);
@@ -3683,6 +4267,15 @@ CHG.bfile = el => {
   };
   rd.readAsText(file);
 };
+
+/* Komentarz z kopii wchodzi tylko wtedy, gdy jego film jest na stronie albo wchodzi z tej samej kopii
+   (w supabase z kopii wchodzą tylko filmy-linki) */
+function importClipOk(obj, clip, linksOnly) {
+  if (typeof clip !== 'string' || !ID_RE.test(clip)) return false;
+  if (hasOwn(D.clips, clip)) return true;
+  const src = obj.data.clips;
+  return hasOwn(src, clip) && isObj(src[clip]) && (!linksOnly || src[clip].src === 'link');
+}
 
 /* supabase: kopia trafia do tabeli docs paczkami (bez plików filmów; filmy-linki przechodzą) */
 async function importSb(obj) {
@@ -3698,6 +4291,7 @@ async function importSb(obj) {
       const doc = clone(src[id]);
       delete doc.id;
       if (c === 'clips' && doc.src !== 'link') { skipped++; return; }
+      if (c === 'comments' && !importClipOk(obj, doc.clip, true)) return;
       rows.push({ team_id: T, coll: c, id, data: doc });
     });
   });
@@ -3726,6 +4320,12 @@ function boot() {
     D[c] = m;
     requestRender();
   }));
+  themeApply(themeGet());
+  if (window.matchMedia) {
+    mqDesk = window.matchMedia('(min-width: 900px)');
+    const onMq = () => requestRender();
+    if (mqDesk.addEventListener) mqDesk.addEventListener('change', onMq); else if (mqDesk.addListener) mqDesk.addListener(onMq);
+  }
   bindMain();
   initData();
   onHash(true);

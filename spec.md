@@ -17,11 +17,11 @@
 
 | Plik | Zawartość |
 |---|---|
-| `index.html` | cały układ: nagłówek, pasek zakładek, sekcje wszystkich zakładek (`<section class="view" id="v-…">`, ukryte poza aktywną), stopka, `#toast` |
+| `index.html` | cały układ: nagłówek, pasek zakładek na komputer (`#tabs`), sekcje wszystkich ekranów (`<section class="view" id="v-…">`, ukryte poza aktywną), stopka, dolny pasek zakładek na telefon (`#btabs`), `#toast`; w `<head>` krótki skrypt ustawiający motyw (punkt 2.1) |
 | `assets/style.css` | wszystkie style |
 | `assets/app.js` | cała logika |
 | `assets/config.js` | `window.WOMY_SUPABASE = { url: '', anonKey: '' }`. Puste wartości oznaczają tryb lokalny. Wpisany adres projektu i publiczny klucz anon (albo publishable) włączają tryb Supabase (rozdział 13). Nigdy nie wpisuje się tu klucza `service_role` ani `secret` |
-| `supabase/migrations/001_tabele.sql` … `007_email_trenera.sql` | kod SQL dla bazy Supabase, wklejany po kolei w SQL Editor (punkt 13.8). Każdy plik zaczyna się krótkim komentarzem po polsku i można go wkleić ponownie bez błędu |
+| `supabase/migrations/001_tabele.sql` … `008_komentarze.sql` | kod SQL dla bazy Supabase, wklejany po kolei w SQL Editor (punkt 13.8). Każdy plik zaczyna się krótkim komentarzem po polsku i można go wkleić ponownie bez błędu |
 | `SUPABASE.md` | instrukcja po polsku: założenie projektu, kolejność migracji, wyłączenie „Confirm email”, gdzie znaleźć adres i klucz, adres strony i poczta dla linku „Nie pamiętam hasła”, jak sprawdzić działanie, przejście drużyn ze starszej wersji, usypianie darmowego projektu |
 | `assets/icon.svg` | ikona 512×512: granatowy kwadrat `#123b73` z zaokrągleniem 112, na nim pomarańczowe boisko `#ef8a3a` z ciemniejszym pasem przy siatce `#e67d2e`, biała siatka u góry i żółta piłka `#ffd23f` z białą obwódką i granatowymi szwami |
 | `manifest.webmanifest` | nazwa „Centrum drużyny siatkówki”, krótka nazwa „Drużyna”, `lang` pl, `display` standalone, `start_url` i `scope` „./”, tło `#ffffff`, kolor motywu `#123b73`, ikona `assets/icon.svg` (`sizes` any) |
@@ -33,21 +33,21 @@
 
 - Czysty HTML, CSS i JavaScript, **bez frameworków, bibliotek, npm i kroku budowania**. Zasoby z internetu to czcionki z Google Fonts i jedyny wyjątek od zasady „bez bibliotek”: **supabase-js** w przypiętej wersji 2.120.0 z CDN jsDelivr (`@supabase/supabase-js@2.120.0/dist/umd/supabase.js`, z atrybutami `integrity` i `crossorigin="anonymous"`). Bez internetu strona działa z czcionką zapasową, a w trybie lokalnym nie potrzebuje supabase-js.
 - Strona musi działać po **dwukrotnym kliknięciu `index.html`** (adres `file://`) oraz na GitHub Pages. Dlatego skrypty są dołączone zwykłymi `<script … defer>`, a nie jako moduły ES, w kolejności: supabase-js, `assets/config.js`, `assets/app.js`. Strona nie pobiera żadnych własnych plików przez `fetch`.
-- `<html lang="pl">`, `<meta name="viewport" content="width=device-width, initial-scale=1">`, `<meta name="theme-color" content="#123b73">`, link do manifestu i ikony, tytuł karty „Centrum drużyny siatkówki”.
-- Zakładki działają przez adres po `#` (zdarzenie `hashchange`), bez przeładowania strony.
-- Każda zakładka ma jedną funkcję rysującą jej treść od nowa ze stanu danych. Kliknięcia obsługuje jedno nasłuchiwanie na `<main>`, które czyta atrybut `data-act` przycisku. Formularze są rozpoznawane po `id` (`#mf` nowy mecz, `#nsf` następny set, `#evf` wydarzenie, `#rvf` rywal, `#pf` zawodnik, `#hf` film).
+- `<html lang="pl">`, `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`, `<meta name="theme-color" content="#123b73">`, link do manifestu i ikony, tytuł karty „Centrum drużyny siatkówki”.
+- Zakładki działają przez adres po `#` (zdarzenie `hashchange`), bez przeładowania strony. Szczegóły meczu mają adres `#mecz/<id>`.
+- Każda zakładka ma jedną funkcję rysującą jej treść od nowa ze stanu danych. Kliknięcia obsługuje jedno nasłuchiwanie na `<main>`, które czyta atrybut `data-act` przycisku (zmiany pól: `data-chg`). Formularze są rozpoznawane po `id` (`#mf` nowy mecz, `#nsf` następny set, `#evf` wydarzenie, `#rvf` rywal, `#pf` zawodnik, `#hf` film).
 - Identyfikatory nowych dokumentów: 8 losowych znaków `[a-z0-9]`.
 - Tekst od użytkownika (nazwiska, notatki, tytuły) zawsze trafia na stronę przez funkcję zamieniającą `& < > " '` na encje albo przez `textContent`. Linki od użytkownika są dopuszczane tylko z `https://`.
 - Daty zapisane jako tekst `RRRR-MM-DD` w czasie lokalnym. Skróty miesięcy: sty, lut, mar, kwi, maj, cze, lip, sie, wrz, paź, lis, gru. Skróty dni: nd, pn, wt, śr, cz, pt, sb.
 
 ### 0.3 Warstwa danych
 
-Cała strona korzysta z jednej warstwy danych z czterema operacjami: **nasłuchiwanie kolekcji** (wywołanie przy każdej zmianie z pełną listą dokumentów), **zapis** dokumentu (`put`), **scalenie** pól (`upd`, zagnieżdżone obiekty scalane głęboko) i **usunięcie** (`del`). Kolekcje: `players`, `events`, `matches`, `rivals`, `cfg`, `checks`, `clips` (pola w punkcie 12.2).
+Cała strona korzysta z jednej warstwy danych z czterema operacjami: **nasłuchiwanie kolekcji** (wywołanie przy każdej zmianie z pełną listą dokumentów), **zapis** dokumentu (`put`), **scalenie** pól (`upd`, zagnieżdżone obiekty scalane głęboko) i **usunięcie** (`del`). Kolekcje: `players`, `events`, `matches`, `rivals`, `cfg`, `checks`, `clips`, `comments` (pola w punkcie 12.2).
 
 **Tryb lokalny (domyślny, obowiązkowy):**
 - localStorage, klucz `druzyna-siatkowka-v1`, wartość JSON `{ kolekcja: { id: dokument } }`.
 - Zdarzenie `storage` odświeża dane w innych kartach tej samej przeglądarki.
-- Osobne klucze localStorage: `me` (wybór „Jestem”: id zawodnika, `"trener"` albo pusty tekst) i `am` (id aktywnego meczu albo `null`), oba jako JSON. We wszystkich trybach jest też klucz `podglad` (punkt 12.1).
+- Osobne klucze localStorage: `me` (wybór „Jestem” na ekranie Więcej: id zawodnika, `"trener"` albo pusty tekst) i `am` (id aktywnego meczu albo `null`), oba jako JSON. We wszystkich trybach są też klucze `podglad` (punkt 12.1) i `motyw` (punkt 2.1).
 - Pliki filmów: IndexedDB, baza `womy-filmy`, wersja 1, magazyn obiektów `v`, klucz = pole `lid` wpisu, wartość = plik wideo. Odtwarzanie przez `URL.createObjectURL`.
 - Gdy przeglądarka nie pozwala zapisać, komunikat „Przeglądarka nie pozwala zapisać danych na tym urządzeniu.”
 
@@ -71,13 +71,21 @@ Gdy `window.claude` nie istnieje albo zwraca `null`, strona działa w trybie lok
 ### 0.4 Gotowe, gdy
 
 - `index.html` otwarty z dysku działa bez błędów w konsoli przeglądarki.
-- Każda zakładka działa zgodnie z rozdziałami 3–10, a wszystkie napisy są dokładnie takie jak w tym dokumencie.
+- Każdy ekran działa zgodnie z rozdziałami 3–10, a wszystkie napisy są dokładnie takie jak w tym dokumencie.
 - Dane zostają po odświeżeniu strony. Kopia zapasowa pobrana i wczytana na czystej przeglądarce odtwarza te same dane.
-- Na szerokościach 360, 390, 768 i 1280 px, w jasnym i ciemnym motywie, nic nie wystaje poza ekran i żaden napis nie jest ucięty.
-- Wszystko obsłużysz klawiaturą, a fokus jest widoczny.
+- Na szerokościach 360, 390, 768 i 1280 px, w jasnym i ciemnym motywie, nic nie wystaje poza ekran, żaden napis nie jest ucięty (poza nazwą drużyny z wielokropkiem), dolny pasek niczego nie zasłania, a wszystko, co da się kliknąć, ma co najmniej 44 px wysokości.
+- Wszystko obsłużysz klawiaturą, kolejność Tab zgadza się z układem, a fokus jest widoczny. Kontrast tekstu wynosi co najmniej 4,5:1 w obu motywach.
 - Przy ustawieniu systemu „ogranicz ruch” nie ma animacji.
 - Z pustym `assets/config.js` strona działa dokładnie jak bez logowania. Z wypełnionym działa scenariusz z punktu 13.9.
-- Próba na skróty: dodaj 7 zawodników z pozycjami (pierwszy skład wypełnia się sam), sprawdź R1–R6 i animację, rozegraj set z zapisem przyjęć, ataków i jednej zmiany, cofnij akcję, zakończ mecz, obejrzyj Statystyki, dodaj wydarzenie z obecnością, rywala i film (plik i link).
+- Próba na skróty (tryb lokalny, każda z czterech szerokości, oba motywy):
+  1. dodaj 7 zawodników z pozycjami (pierwszy skład wypełnia się sam), sprawdź R1–R6 i animację,
+  2. rozegraj set z zapisem przyjęć, ataków (także „Atak w grze”), bloku, obrony i zmiany, cofnij jedną akcję, zakończ mecz z tablicy wyniku,
+  3. w szczegółach meczu kliknij „Wszystkie statystyki meczu”,
+  4. wybierz zawodnika w tabeli „Zawodnicy”, potem w liście „Mecz” wybierz „Wszystkie mecze”,
+  5. dodaj film jako link i komentarz do niego,
+  6. przejdź przez wszystkie pozycje ekranu Więcej i zmień motyw,
+  7. konsola przeglądarki jest bez błędów.
+- Stara kopia zapasowa z meczami bez obron i ze starymi wpisami wczytuje się bez błędów, a jej mecze liczą się w statystykach.
 
 ---
 
@@ -89,7 +97,7 @@ Strona szkolnej drużyny siatkarskiej przygotowującej się do **WOMY – Warsza
 |---|---|
 | Trener | Ustawia skład i ustawienie wyjściowe, dodaje terminy, prowadzi notatki o rywalach. |
 | Zawodnicy | Sprawdzają ustawienia, zaznaczają obecność. |
-| Osoba na ławce | Zapisuje mecz na żywo: punkty, akcje zawodników i zmiany. |
+| Osoba na ławce | Zapisuje mecz na żywo: punkty, akcje zawodników (także obrony) i zmiany. |
 
 ---
 
@@ -97,103 +105,145 @@ Strona szkolnej drużyny siatkarskiej przygotowującej się do **WOMY – Warsza
 
 ### 2.1 Kolory (zmienne CSS)
 
+Każdy kolor używany w kilku miejscach jest zmienną CSS i ma wartość dla obu motywów.
+
 | Zmienna | Jasny | Ciemny | Do czego |
 |---|---|---|---|
-| `--bg` | `#ffffff` | `#0b1626` | tło strony, pola formularzy |
-| `--ink` | `#0f1c2e` | `#eef2f8` | tekst główny, wybrane chipy |
-| `--mut` | `#5a6678` | `#9eabbf` | tekst pomocniczy, etykiety, ołówek |
-| `--line` | `#e2e6ee` | `#22324d` | ramki, linie oddzielające |
-| `--card` | `#f5f7fb` | `#112039` | tło kafelków, przycisków, pasków |
-| `--deep` | `#123b73` | `#0d2547` | nagłówek, tablica wyniku |
-| `--blue` | `#1a4f96` | (ten sam) | strefa wolna boiska, paski side-out |
-| `--court` | `#ef8a3a` | (ten sam) | boisko, podkreślenie zakładki, przyciski +, R*n*, numery zawodników |
-| `--ball` | `#ffd23f` | (ten sam) | odliczanie, obwódka fokusu, ramka panelu wyboru, rozgrywający, napis etapu animacji |
-| `--good` | `#1b7f49` | `#52d28f` | punkt dla nas, „dobre” wartości, ptaszek |
+| `--bg` | `#eef2f7` | `#0b1626` | tło strony |
+| `--ink` | `#0f1c2e` | `#eef2f8` | tekst główny |
+| `--mut` | `#5a6678` | `#9eabbf` | tekst pomocniczy, podpisy, etykiety sekcji, nieaktywne zakładki |
+| `--line` | `#e2e6ee` | `#22324d` | ramki kart, pól i przycisków |
+| `--line2` | `#eef1f6` | `#1a2a44` | linie między wierszami list i tabel |
+| `--card` | `#ffffff` | `#112039` | karty, przyciski drugorzędne, pola formularzy, oba paski zakładek |
+| `--soft` | `#f5f7fb` | `#0e1b31` | nagłówki i stopki tabel, pole komentarza, panele „kto?”, formularze wewnątrz kart |
+| `--deep` | `#123b73` | `#0d2547` | nagłówek strony |
+| `--navy` | `#123b73` | `#163a6e` | granatowe karty (tablica wyniku, szczegóły meczu, „Najbliżej”, najsłabsze ustawienie), wybrane pole przełącznika, wybrane przyciski zapisu |
+| `--blue` | `#1a4f96` | (ten sam) | strefa wolna boiska |
+| `--blue-t` | `#1a4f96` | `#8fb6ec` | niebieski tekst: side-out, przycisk z nazwą zawodnika, linki tekstowe |
+| `--court` | `#ef8a3a` | (ten sam) | przycisk główny, pole R*n*, plakietka „Mecz”, ramka zawodnika z przodu |
+| `--ball` | `#ffd23f` | (ten sam) | żółte akcenty na granacie: liczba dni, „W TRAKCIE”, „Kontynuuj”, „Zakończ mecz”, znaczek osoby, obwódka wybranego przycisku |
+| `--good` | `#1b7f49` | `#52d28f` | punkt dla nas, „Idealne”, bilans dodatni |
+| `--good-t` | `#156a3b` | `#6fe0a3` | zielony tekst na jasnozielonym tle (wygrany mecz, komunikat o przepisach) |
 | `--bad` | `#c4321d` | `#ff7d66` | punkt rywala, „Usuń”, błędy |
+| `--okbg` | `#e6f5ec` | `#123526` | tło wygranej i komunikatu „zgodne z przepisami” |
+| `--errbg` | `#fdeaea` | `#3a1616` | tło przegranej, błędu ustawienia i ostrzeżenia w szczegółach meczu |
+| `--peach` | `#fde4cf` | `#4a2a12` | aktywna zakładka, pigułka akcji filmu, ikona „Rywale” |
+| `--peach-ink` | `#b4520f` | `#ffb27a` | ikona aktywnej zakładki, break, numery w Składzie, pinezka |
+| `--pill-ink` | `#8a3d0a` | `#ffc999` | tekst pigułki akcji filmu |
+| `--pin` | `#fdf0e4` | `#33230f` | tło przypiętego komentarza trenera |
+| `--sel` | `#eef2f7` | `#1a2c4a` | wybrana opcja listy, wybrany mecz na liście, przyciski pomocnicze, kafelki setów bez wyniku |
+| `--rank` | `#e8edf5` | `#22324d` | kółka miejsc 2 i 3 w „Najwięcej punktów” |
+| `--tint-blue` | `#e8eef8` | `#18305a` | ikona „Kalendarz” na ekranie Więcej |
+| `--tint-gray` | `#eef0f4` | `#1f2b40` | ikona „Panel trenera” na ekranie Więcej |
+| `--dis` | `#c9d3e2` | `#2a3a55` | wyszarzony przycisk „Wyślij” |
+| `--focus` | `#1a4f96` | `#ffd23f` | obwódka fokusu na jasnym tle |
+| `--warnbg` | `#fff3c4` | `#4a3c0a` | tło paska błędu połączenia |
+| `--warnink` | `#5a4500` | `#ffe9a0` | tekst paska błędu połączenia |
 
 Kolory stałe:
 
-- Kolory żetonów są w tabeli w punkcie 5.2.
-- Linia zablokowanego boiska: `#e67d2e` (pas przy siatce), linie białe `#fff`, siatka `#0f1c2e` z białą taśmą.
+- Kolory żetonów są w tabeli w punkcie 4.2.
+- Karta boiska `#1a4f96`, pas przy siatce `#e67d2e`, linie białe `#fff`, siatka `#0f1c2e` z białą taśmą.
 - Strzałki ruchu: rozgrywający `#d7192d`, pozostali `#0f1c2e` (krycie 0,75).
 - Błąd ustawienia na żetonie: obwódka `#ff2d2d` o grubości 4.
-- Tło komunikatu „zgodne z przepisami”: `#e6f5ec` / `#123526`. Tło błędu ustawienia: `#fdeaea` / `#3a1616`.
-- Teksty w nagłówku: podtytuł i etykiety `#c9d7ee`, nazwa wydarzenia `#dfe8f6`, data i stan `#a9bcdc`, lista „Jestem”: tło `#0f2f5c`, ramka `#3a63a0`, tekst biały.
+- Teksty na granacie: etykiety `#c9d7ee`, nazwy `#dfe8f6`, daty i podpisy `#a9bcdc`. „Anuluj mecz” `#ffb4a6`. Bilans w karcie najsłabszego ustawienia: ujemny `#ff9a85`, dodatni `#7fe0a8`.
+- Duże przyciski zakończenia akcji: zielone `#1b7f49` i czerwone `#c4321d` z białym tekstem, w obu motywach.
+- Pigułka wyniku w szczegółach meczu: „Wygrana” `#1b7f49`, „Przegrana” `#c4321d`, „Remis” `#5a6678`, wszystkie z białym tekstem; „W trakcie” `--ball` z ciemnym tekstem.
+- Czerwona kropka trwającego meczu w pasku zakładek: `#c4321d`.
 
-Motyw zależy od ustawień systemu (`color-scheme: light dark`). Atrybut `data-theme="light"` albo `"dark"` na `<html>` wymusza jeden z nich.
+Kontrast tekstu do tła wynosi co najmniej 4,5:1 w obu motywach, także dla szarych podpisów.
+
+**Motyw:** przełącznik „Motyw” na ekranie Więcej (punkt 3.6) ma trzy pola: „Auto”, „Jasny”, „Ciemny”.
+- „Auto” (domyślnie): strona idzie za ustawieniem systemu (`color-scheme: light dark`, `prefers-color-scheme`), a `<html>` nie ma atrybutu `data-theme`.
+- „Jasny” i „Ciemny”: `<html data-theme="light">` albo `"dark"`.
+- Wybór zapisuje się w localStorage pod kluczem `motyw` (JSON: `"light"` albo `"dark"`; „Auto” usuwa klucz). Krótki skrypt w `<head>` ustawia atrybut przed pierwszym narysowaniem strony, więc nie ma mignięcia złego motywu. Zmiana w innej karcie tej samej przeglądarki działa od razu.
 
 ### 2.2 Kroje pisma
 
-- **Barlow Condensed** 600/700 (tytuły, liczby, żetony, R*n*, wynik) i **Barlow** 400/500/600 (tekst), z Google Fonts.
+- **Barlow Condensed** 600/700: nazwa drużyny, tytuły ekranów, liczby, wyniki, R*n*, żetony. **Barlow** 400/500/600/700: reszta tekstu. Oba z Google Fonts.
 - Zapas, gdy czcionki się nie wczytają: `Barlow, system-ui, sans-serif`. Nigdy krój szeryfowy.
-- Tekst główny: 16 px, interlinia 1,55.
+- Tekst główny: 16 px, interlinia 1,5.
 - Rozmiary:
-  - `h1` (nazwa drużyny): 26–46 px, zależnie od szerokości,
-  - `h2` (tytuł zakładki): 26–40 px,
-  - `h3`: 22 px (w panelach zapisu meczu 20 px, w panelu ustawienia 30 px),
-  - etykiety pól: 14 px w kolorze `--mut`,
-  - drobny tekst: 12,5–13 px.
+  - nazwa drużyny (`h1`): 24 px (komputer 30 px), w jednym wierszu,
+  - tytuł ekranu (`h2`): 28 px (komputer 34 px),
+  - nagłówki kart (`h3`): 16 px, 700; tytuły tabel (`h4`): 14,5 px, 700,
+  - **etykiety sekcji** (`.lab`): 12 px, 600, wielkie litery, odstęp liter 0,6 px, kolor `--mut`,
+  - etykiety pól: 13 px, 600, `--mut`,
+  - drobny tekst: 12–13 px.
 - Najmniejszy napis na stronie: 10 px (podpis linii końcowej na boisku, przeskalowany razem z grafiką).
 
 ### 2.3 Elementy wspólne
 
 | Element | Wygląd | Zachowanie |
 |---|---|---|
-| **Przycisk** | min. wysokość 44 px, padding 8×16 px, zaokrąglenie 10 px, ramka 1,5 px `--line`, tło `--card`, tekst 600 | — |
-| **Chip** (`.chip`) | wysokość min. 40 px, padding 6×12 px, pełne zaokrąglenie, 15 px | wybrany (`.on` albo `aria-pressed="true"`): tło `--ink`, tekst `--bg`. „Nie będę” wybrane: tło `--bad`, tekst biały |
-| **Przycisk tekstowy** (`.x`) | wysokość 40 px, padding 4×12 px, 14 px, tekst `--bad` | używany do „Usuń”, „Anuluj”, „Wstecz”, „Przywróć…” |
-| **Potwierdzenie usunięcia** | — | pierwsze kliknięcie zmienia napis na „Na pewno?” (albo na tekst z `data-confirm`). Drugie kliknięcie w ciągu 3 s wykonuje akcję. Po 3 s napis wraca. |
-| **Przycisk +** (`.plus`) | koło 52×52 px, tło `--court`, biały „+” 34 px, cień pomarańczowy; mniejsza wersja przy „Zawodnicy” 44×44 px, „+” 28 px | otwarty formularz: tło `--ink`, znak obrócony o 45° (wygląda jak „×”) |
-| **Ołówek** (`.pencil`) | koło 44×44 px, bez tła i ramki, kolor `--mut`, krycie 0,7 (przy zawodnikach 0,5), ikona ołówka 20 px (przy zawodnikach 18 px) | najechanie albo fokus: krycie 1, tło `--card`. Tryb edycji: ikona ptaszka 20 px w kolorze `--good`, krycie 1 |
-| **Ołówek na boisku** (`#editbtn`) | jak kłódka: koło 40×40 px, bez tła i ramki, ikona ołówka 17×17 px, obrys 2,2 px, biały, krycie 0,45 | najechanie albo fokus: krycie 0,9. Tryb zmiany: ikona ptaszka 17×17 px w kolorze `#52d28f`, krycie 1 (punkt 4.7) |
-| **Pole formularza** | wysokość min. 44 px, 16 px, padding 8×10, zaokrąglenie 10, ramka 1,5 px `--line`, tło `--bg` | pole wielowierszowe min. 84 px, rozciągane w pionie |
-| **Formularz** (`.form`) | kafelek `--card`, padding 16 px, zaokrąglenie 14 px; pola w siatce kolumn po min. 170 px | wysłanie bez przeładowania strony |
-| **Lista** (`.list`) | wiersze z linią `--line` u dołu, padding 10 px | — |
-| **Sekcja zwijana** (`details`) | nagłówek wysokości 44 px, grubość 600; przed tekstem strzałka z dwóch kresek 8×8 px | zamknięta: strzałka w prawo, otwarta: w dół (obrót 0,2 s) |
-| **Panel wyboru** (`.pick`) | tło `--bg`, ramka 2 px `--ball`, zaokrąglenie 12, padding 10; pierwszy wiersz (pytanie) pełnej szerokości, pogrubiony, w kolorze `--ink` | używany przy „kto?” i przy zmianie zawodnika |
-| **Komunikat** (`#toast`) | na dole na środku (20 px od dołu), tło `--ink`, tekst `--bg`, zaokrąglenie 12, maks. szerokość min(92% ekranu, 520 px) | pojawia się płynnie (0,3 s) i znika po 3,5 s. Czytniki ekranu go odczytują (`role="status"`) |
-| **Fokus z klawiatury** | obwódka 3 px `--ball`, odstęp 2 px | dotyczy przycisków, pól, list i linków |
+| **Przycisk** (drugorzędny) | min. 44 px wysokości, padding 8×16 px, zaokrąglenie 12 px, ramka 1 px `--line`, tło `--card`, tekst 15 px, 600 | najechanie: ramka `--mut` |
+| **Przycisk główny** (`.primary`) | tło i ramka `--court`, ciemny tekst `#0f1c2e`, 700 | — |
+| **Przycisk granatowy** (`.navyb`) | tło `--navy`, biały tekst 700 | „Wszystkie statystyki meczu →” |
+| **Przycisk „Dodaj …”** (`.addbtn`) | przycisk główny 44 px z ikoną „+” (obrys 2,6) i napisem: „Nowy mecz”, „Dodaj film”, „Dodaj wydarzenie”, „Dodaj rywala”, „Dodaj” (zawodnik) | otwiera formularz w karcie pod spodem, `aria-expanded`. Otwarty: biały z ramką, „+” obrócony o 45° (wygląda jak „×”) |
+| **Przełącznik segmentowy** (`.seg`) | biały pasek (`--card`), ramka `--line`, zaokrąglenie 14 px, padding 3 px; pola równej szerokości, 44 px, zaokrąglenie 11 px | wybrane pole: tło `--navy`, biały tekst 700, `aria-pressed="true"` |
+| **Pigułki filtrów** (`.pills`) | jeden wiersz pigułek 44 px, pełne zaokrąglenie, tło `--card`, ramka `--line`; liczba przy napisie szara | wiersz przewija się w poziomie bez paska przewijania. Wybrana: tło `--navy`, biały tekst. Na komputerze pigułki „Moment akcji” i filtry filmów łamią się do kolejnych wierszy |
+| **Chip** (`.chip`) | min. 44 px, padding 6×14 px, pełne zaokrąglenie, 14,5 px | wybrany (`aria-pressed="true"`): tło `--navy`, biały tekst. „Nie będę” wybrane: tło `--bad` |
+| **Przycisk tekstowy** (`.x`) | min. 44 px, bez tła i ramki, 14,5 px, 600, tekst `--bad` | „Usuń”, „Usuń mecz”, „Przywróć…”. Wersja szara (`.mutx`, `--mut`) dla „Anuluj”, „Zamknij”, „Wstecz” |
+| **Potwierdzenie usunięcia** | napis podkreślony, 700 | pierwsze kliknięcie zmienia napis na „Na pewno?” (albo na tekst z `data-confirm`). Drugie kliknięcie w ciągu 3 s wykonuje akcję. Po 3 s napis wraca |
+| **Ołówek** (`.pencil`) | 44×44 px, bez tła i ramki, kolor `--mut`, ikona 20 px | najechanie albo fokus: tło `--sel`. Tryb edycji: ikona ptaszka w kolorze `--good` |
+| **Pole formularza** | min. 44 px, 16 px, padding 8×12, zaokrąglenie 12, ramka 1 px `--line`, tło `--card` | pole wielowierszowe min. 84 px (u rywali 72 px), rozciągane w pionie |
+| **Karta** (`.card`) | tło `--card`, ramka 1 px `--line`, zaokrąglenie 16 px, padding 16 px | — |
+| **Formularz** (`.form`) | karta z polami w siatce kolumn po min. 170 px | wysłanie bez przeładowania strony |
+| **Lista** (`.list`) | wiersze z linią `--line2` u dołu, padding 10 px | — |
+| **Sekcja zwijana** (`details`) | nagłówek 44 px, grubość 600; przed tekstem strzałka z dwóch kresek 8×8 px | zamknięta: strzałka w prawo, otwarta: w dół (obrót 0,2 s) |
+| **Panel „kto?”** (`.pick`) | tło `--soft`, ramka `--line`, zaokrąglenie 12, padding 12; w pierwszym wierszu pogrubione pytanie i szary tekstowy „Anuluj” z prawej, pod nimi chipy na tle `--card` | używany przy wyborze zawodnika w zapisie meczu, przy zmianie zawodnika i przy ołówku na boisku |
+| **Tabela danych** (`.t`) | prawdziwa `<table>` z `<thead>`, `<th scope>` i w razie potrzeby `<tfoot>`; karta `--card` z ramką, zaokrąglenie 14 px, `border-collapse: separate; border-spacing: 0; overflow: clip`, 14 px; komórki 10×8 px z linią `--line2`; wiersz nagłówka 12 px, 600, `--mut` na tle `--soft`; liczby do prawej albo wyśrodkowane, cyfry tabelaryczne; stopka pogrubiona na tle `--soft` | mieści się w 360 px bez przewijania (stały układ kolumn) |
+| **Kafelek z liczbą** (`.tile`) | karta, zaokrąglenie 14 px; podpis 13 px `--mut`, liczba Barlow Condensed 700, 32 px, drobny podpis 12 px | — |
+| **Komunikat** (`#toast`) | na środku, nad dolnym paskiem zakładek (na telefonie 72 px + bezpieczny margines + 12 px od dołu, na komputerze 24 px), tło `--ink`, tekst `--bg`, zaokrąglenie 12, maks. min(92% ekranu, 520 px) | pojawia się płynnie (0,3 s) i znika po 3,5 s. Czytniki ekranu go odczytują (`role="status"`) |
+| **Fokus z klawiatury** | obwódka 3 px `--focus`, odstęp 2 px; na granatowych powierzchniach (nagłówek, tablica wyniku, karty granatowe, boisko) żółta `#ffd23f` | dotyczy przycisków, pól, opcji list i linków. Kolejność Tab zgadza się z układem |
+| **Ikony** | SVG w kodzie strony, obrys `currentColor`, bez emoji | przyciski z samą ikoną mają `aria-label` |
 | **Mniej ruchu** | — | przy ustawieniu systemu „ogranicz ruch” wszystkie animacje i przejścia są wyłączone |
+
+Wszystko, co da się kliknąć, ma co najmniej 44 px wysokości (wyjątki: „Usuń” przy komentarzu i link w stopce).
 
 ### 2.4 Progi szerokości
 
-| Próg | Co się zmienia |
+| Szerokość | Co się zmienia |
 |---|---|
-| ≤ 900 px | Ustawienia: boisko nad panelem, boisko maks. 520 px, wyśrodkowane |
-| ≤ 700 px | Statystyki: karty zawodników zamiast tabeli |
-| ≤ 640 px | zwarty nagłówek; w zapisie meczu nazwisko przyjmującego nad przyciskami; mniejsze liczby w Statystykach |
-| ≤ 600 px | Kalendarz: węższa kolumna daty, „Usuń” pod treścią; Skład (edycja): wiersz zawodnika w dwóch rzędach |
-| ≤ 560 px | zakładki w siatce 4 kolumny × 2 rzędy, „Ustawienia” bez dopisku „R1–R6” |
-| ≤ 460 px | panel ustawienia: etykiety nad wartościami |
-| ≤ 420 px | Skład (podgląd ustawienia wyjściowego): rola nad osobą |
+| < 900 px (telefon) | dolny pasek zakładek, nagłówek 60 px, wszystko w jednej kolumnie, stopka tylko na ekranie Więcej |
+| ≥ 900 px (komputer) | pasek zakładek pod nagłówkiem, nagłówek 72 px, treść maks. 1100 px, układy wielokolumnowe z rozdziałów 4–10, stopka na każdym ekranie |
+| 900–1019 px | pasek zakładek ma 5 pozycji jak na telefonie (z „Więcej”) |
+| ≥ 1020 px | pasek ma wszystkie zakładki, bez „Więcej” i bez wiersza „‹ Więcej” |
+| ≤ 600 px | Skład (edycja): wiersz zawodnika w trzech rzędach |
+| ≤ 420 px | Skład (podgląd ustawienia wyjściowego): rola nad osobą; ekran „Drużyna założona”: podpisy nad wartościami |
 
-Zasada: na żadnej szerokości od 360 px w górę nic nie wystaje poza ekran ani nie jest przycięte.
+Zasada: na żadnej szerokości od 360 px w górę nic nie wystaje poza ekran, żaden napis nie jest ucięty (poza nazwą drużyny w nagłówku, ucinaną wielokropkiem), a dolny pasek niczego nie zasłania.
 
 ---
 
 ## 3. Układ strony
 
-Od góry: **nagłówek**, **pasek zakładek** (przyklejony do góry ekranu), **treść jednej zakładki**, **stopka**, **komunikat**.
+**Telefon:** nagłówek, treść jednego ekranu, dolny pasek zakładek przyklejony do dołu ekranu, komunikat. Treść ma dolny odstęp, więc pasek niczego nie zasłania.
+
+**Komputer:** nagłówek, pasek zakładek przyklejony do góry ekranu, treść (maks. 1100 px, wyśrodkowana), stopka, komunikat.
+
+Każdy ekran to `<section class="view" id="v-…">`. Widoczny jest tylko aktywny; `<body data-tab="…">` mówi, który.
 
 ### 3.1 Nagłówek (`header.top`)
 
-Tło `--deep`, tekst biały, odstępy 20–40 px (na telefonie 18/16/14 px).
+Tło `--deep`, wysokość 60 px (komputer 72 px), jeden wiersz.
 
 | Element | Treść | Szczegóły |
 |---|---|---|
-| Nazwa drużyny (`h1#teamName`) | z pola „Nazwa drużyny” w Składzie (w trybie Supabase w Panelu trenera), domyślnie „Nasza drużyna”; na ekranie logowania „Centrum drużyny siatkówki” | długa nazwa łamie się, nie jest ucinana |
-| Podtytuł | „Centrum drużyny · cel: WOMY Warszawa” | `#c9d7ee`, na telefonie 14 px |
-| Odliczanie: liczba (`.big`) | „Dziś” (0 dni), „Jutro” (1 dzień), „Za N dni” | `--ball`, Barlow Condensed 700, 28–40 px |
-| Odliczanie: nazwa | nazwa wydarzenia; jeśli nie zaczyna się od nazwy rodzaju, przed nią jest rodzaj i dwukropek, np. „Mecz: Sparing z SP 45”, ale „WOMY – ćwierćfinał” bez „WOMY:” | `#dfe8f6` |
-| Odliczanie: data | „18 gru · 10:30” (dzień, skrót miesiąca, opcjonalnie godzina) | `#a9bcdc`, 14 px |
-| Odliczanie: brak wydarzeń | „Dodaj mecze w kalendarzu, a tu pojawi się odliczanie.” | `#a9bcdc`, 14 px |
-| Pole „Jestem” | etykieta „Jestem”, lista: „— wybierz —”, zawodnicy jako „#7 Imię Nazwisko” (posortowani według numeru), na końcu „Trener” | wybór zapamiętuje urządzenie (localStorage `me`). Na telefonie lista zajmuje całą szerokość. W trybie Supabase tego pola nie ma |
-| Zalogowana osoba (`#who`, tylko tryb Supabase) | pogrubione „Trener” albo „**Imię Nazwisko** · Zawodnik” / „· Statystyk”, obok przycisk „Wyloguj” (przezroczysty, biały napis i obwódka `#3a63a0`, biała po najechaniu) | w miejscu pola „Jestem”; na ekranie logowania ukryte. Na telefonie pełna szerokość, imię z lewej, „Wyloguj” z prawej |
-| Stan danych (`#stat`) | jeden z tekstów z tabeli niżej | 12,5 px, `#a9bcdc`, pełna szerokość pod resztą |
+| Nazwa drużyny (`h1#teamName`) | z pola „Nazwa drużyny” w Składzie (w trybie Supabase w Panelu trenera), domyślnie „Nasza drużyna”; na ekranie logowania „Centrum drużyny siatkówki” | Barlow Condensed 700, 24 px (komputer 30 px), biała. Za długa nazwa kończy się wielokropkiem, pełna jest w podpowiedzi |
+| Odliczanie, telefon (`#cd`) | „*Rodzaj* **za N dni**”, np. „WOMY **za 5 dni**”; zamiast „za N dni” także „Dziś” (0 dni) i „Jutro” (1 dzień). Rodzaj to „Trening”, „Mecz”, „WOMY” albo „Inne” | pigułka 32 px na tle bieli o kryciu 12%, tekst `#dfe8f6` 13 px, część czasowa żółta. Pole kliknięcia 44 px. Otwiera ekran Więcej |
+| Odliczanie, komputer (`#cdD`) | „*nazwa wydarzenia* · *dzień* *miesiąc* **za N dni**”, np. „WOMY – ćwierćfinał · 18 gru **za 5 dni**” | pigułka 38 px, 14,5 px. Otwiera Kalendarz |
+| Znaczek osoby (`#meBtn`) | koło 34 px, żółte (`--ball`), granatowy tekst Barlow Condensed: „#7” dla zawodnika z numerem, „T” dla trenera, pierwsza litera imienia dla zawodnika bez numeru, ikona osoby, gdy nikt nie jest wybrany | pole kliknięcia 44 px; etykieta „Jestem: *Imię Nazwisko*” albo „Jestem: nikt nie jest wybrany”. Na komputerze obok koła pełne imię i nazwisko („Trener” albo „Kim jesteś?”), całość na półprzezroczystej pigułce. Otwiera ekran Więcej |
 
-Które wydarzenie liczy odliczanie: najbliższe wydarzenie dziś lub później, przy czym **Mecz** i **WOMY** mają pierwszeństwo przed Treningiem i Innym. Trening pokazuje się tylko wtedy, gdy nie ma żadnego meczu.
+Nazwa wydarzenia: jeśli nie zaczyna się od nazwy rodzaju, przed nią jest rodzaj i dwukropek, np. „Mecz: Sparing z SP 45”, ale „WOMY – ćwierćfinał” bez „WOMY:”.
 
-Teksty stanu danych:
+Które wydarzenie liczy odliczanie: najbliższe wydarzenie dziś lub później, przy czym **Mecz** i **WOMY** mają pierwszeństwo przed Treningiem i Innym. Trening pokazuje się tylko wtedy, gdy nie ma żadnego meczu. Bez wydarzeń pigułki nie ma.
+
+Na ekranie logowania nagłówek ma tylko nazwę, bez pigułki i znaczka.
+
+### 3.2 Stan danych i pasek błędu połączenia
+
+Tekst stanu danych (`#stat`) jest na ekranie Więcej, pod kartą osoby (13 px, `--mut`):
 
 | Sytuacja | Tekst |
 |---|---|
@@ -205,47 +255,80 @@ Teksty stanu danych:
 | brak wspólnej bazy, strona otwarta poza Claude | „Dane zapisują się na tym urządzeniu. Przeniesiesz je kopią zapasową w zakładce Skład.” |
 | tryb Supabase, nikt nie jest zalogowany | „Zaloguj się, żeby zobaczyć dane drużyny.” |
 
-W trybie Supabase po zalogowaniu stan pokazuje pierwsze cztery teksty. Na ekranie logowania nie ma odliczania ani paska zakładek.
+W trybie Supabase po zalogowaniu stan pokazuje pierwsze cztery teksty.
 
-Układ: na komputerze nazwa drużyny stoi w jednym wierszu, jeśli się mieści, a odliczanie i „Jestem” są obok albo w wierszu pod nią, wyrównane do dołu. Na telefonie (≤ 640 px) każdy blok zajmuje pełną szerokość.
+**Pasek błędu połączenia** (`#netbar`, `role="status"`): przy błędzie połączenia albo braku odpowiedzi po 10 s nad treścią każdego ekranu jest wąski żółty pasek (`--warnbg`, tekst `--warnink`, 13,5 px, 600, zaokrąglenie 10) z tym samym tekstem. Znika, gdy połączenie wróci.
 
-### 3.2 Pasek zakładek (`nav#tabs`)
+### 3.3 Dolny pasek zakładek (telefon, `nav#btabs`)
 
-| Napis | Adres | Na telefonie (≤ 560 px) |
-|---|---|---|
-| „Ustawienia R1–R6” | `#ustawienia` | „Ustawienia” |
-| „Mecze” | `#mecz` | „Mecze” |
-| „Statystyki” | `#statystyki` | „Statystyki” |
-| „Highlights” | `#highlights` | „Highlights” |
-| „Kalendarz” | `#kalendarz` | „Kalendarz” |
-| „Rywale” | `#rywale` | „Rywale” |
-| „Skład” | `#sklad` | „Skład” |
-| „Panel trenera” (tylko trener w trybie Supabase) | `#trener` | „Trener” |
+- Przyklejony do dołu ekranu, wysokość 72 px + `env(safe-area-inset-bottom)`, tło `--card`, linia `--line` u góry.
+- Pięć pozycji równej szerokości, każda to link z ikoną (22 px, obrys 2) w polu 56×30 px (zaokrąglenie 15) i napisem 12 px, 600, `--mut`:
 
-- Przyklejony do góry ekranu, tło `--bg`, dolna linia `--line`.
-- Napisy zakładek: 600, kolor `--mut`. Aktywna zakładka: kolor `--ink` i pomarańczowe podkreślenie 3 px (`--court`), `aria-current="page"`.
-- Na telefonie siatka 4 kolumny × 2 rzędy (Ustawienia, Mecze, Statystyki, Highlights / Kalendarz, Rywale, Skład, a u trenera w trybie Supabase także „Trener”), napisy wyśrodkowane, 14,5 px.
-- Nieznany albo pusty adres otwiera Ustawienia. Tak samo `#trener` dla każdego, kto nie jest zalogowanym trenerem. Po zmianie zakładki strona przewija się do paska zakładek, jeśli była niżej. Aktywna zakładka jest zawsze przewinięta do widoku.
+| Napis | Adres |
+|---|---|
+| „Boisko” | `#ustawienia` |
+| „Mecze” | `#mecz` |
+| „Statystyki” | `#statystyki` |
+| „Filmy” | `#highlights` |
+| „Więcej” | `#wiecej` |
 
-### 3.3 Stopka
+- Aktywna pozycja: pole ikony `--peach`, ikona `--peach-ink`, napis `--ink`, 700, `aria-current="page"`.
+- Kalendarz, Rywale, Skład i Panel trenera otwierają się z ekranu Więcej pod swoimi adresami (`#kalendarz`, `#rywale`, `#sklad`, `#trener`). Wtedy aktywne jest „Więcej”.
+- **Czerwona kropka** (10 px, `#c4321d`, obwódka w kolorze tła) przy ikonie „Mecze”, gdy jest niezakończony mecz. Czytniki ekranu słyszą „Mecze (mecz w trakcie)”.
+- Ekran logowania nie ma paska.
 
-Linia `--line` u góry, 14 px, kolor `--mut`. Z lewej „Centrum drużyny siatkówki · przygotowania do WOMY Warszawa”, z prawej link „Kod na GitHubie” (`https://github.com/nikodynn/WOMy`, podkreślony, w kolorze tekstu).
+### 3.4 Pasek zakładek na komputerze (`nav#tabs`)
+
+- Pod nagłówkiem, przyklejony do góry ekranu przy przewijaniu, wysokość 60 px, tło `--card`, linia `--line` u dołu.
+- Pozycje: ikona (20 px) i napis w jednym wierszu, 44 px wysokości, padding 0×16 px, zaokrąglenie 12, 15 px, 600, `--mut`; najechanie: tło `--sel`. Aktywna: tło `--peach`, ikona `--peach-ink`, napis `--ink`, 700.
+- Od 1020 px: „Boisko”, „Mecze”, „Statystyki”, „Filmy”, „Kalendarz”, „Rywale”, „Skład”, a u zalogowanego trenera w trybie Supabase także „Panel trenera”. Bez „Więcej”.
+- Od 900 do 1019 px: pięć pozycji jak na telefonie, z „Więcej”.
+- Czerwona kropka trwającego meczu jak na telefonie.
+
+### 3.5 Adresy i przechodzenie
+
+- Nieznany albo pusty adres otwiera Boisko. Tak samo `#trener` dla każdego, kto nie jest zalogowanym trenerem.
+- `#mecz/<id>` otwiera szczegóły meczu (punkt 5.2). Mecz, którego nie ma (albo właśnie zniknął), wraca do listy `#mecz` z komunikatem „Nie ma takiego meczu.”; strona sprawdza to dopiero po wczytaniu danych.
+- Po zmianie ekranu strona przewija się na samą górę.
+- **Wiersz „‹ Więcej”**: nad Kalendarzem, Rywalami, Składem i Panelem trenera jest link „‹ Więcej” (44 px, `--blue-t`, 600) prowadzący do `#wiecej`. Od 1020 px go nie ma.
+
+### 3.6 Ekran „Więcej” (`#wiecej`)
+
+Od góry:
+
+1. **Karta osoby:** znaczek 46 px (jak w nagłówku), obok pogrubione imię i nazwisko (dla trenera „Trener”, gdy nikt nie jest wybrany „Kim jesteś?”) i szary opis: rola i pozycje, np. „Zawodnik · Przyjmujący, Libero” („Statystyk · …” w trybie Supabase, „Trener” albo „Trener · login *login*”; bez wyboru „Wybierz siebie z listy.”).
+   - tryb Supabase: po prawej przycisk „Wyloguj” (działa od razu, bez pytania),
+   - tryb lokalny i wspólny: zamiast niego pole „Jestem” (`#meSel`): „— wybierz —”, zawodnicy jako „#7 Imię Nazwisko” (według numeru), na końcu „Trener”. Wybór zapamiętuje urządzenie (localStorage `me`).
+
+   Pod kartą szary tekst stanu danych (punkt 3.2).
+2. **Granatowa karta „Najbliżej”** (gdy jest wydarzenie z odliczania): etykieta „NAJBLIŻEJ”, pogrubiona nazwa wydarzenia, pod nią „*dzień* *miesiąc* · *godzina*” (i miejsce, jeśli jest), z prawej żółte „Za 5 dni” / „Dziś” / „Jutro” (Barlow Condensed 34 px). Dla wybranego zawodnika pod spodem dwa przyciski obecności „Będę” (wybrany: żółty z ciemnym tekstem) i „Nie będę” (wybrany: żółty), działające jak w Kalendarzu.
+3. **Lista linków** (karta, wiersze 60 px z ikoną w kolorowym kwadracie 36 px, pogrubionym tytułem, szarym opisem i strzałką „›”):
+   - „Kalendarz i obecność” (`#kalendarz`, ikona kalendarza na `--tint-blue`): „*N* wydarzeń w tym tygodniu” (z odmianą: 1 wydarzenie, 2–4 wydarzenia, 5 wydarzeń) albo „Brak wydarzeń”. Tydzień to poniedziałek–niedziela z dzisiejszym dniem,
+   - „Rywale” (`#rywale`, tarcza na `--peach`): „*N* drużyn” (1 drużyna, 2–4 drużyny, 5 drużyn),
+   - „Skład” (`#sklad`, ludzie na `--okbg`): „*N* zawodników” (1 zawodnik),
+   - „Panel trenera” (`#trener`, koło zębate na `--tint-gray`, tylko trener w trybie Supabase): „Konta, nazwa drużyny, kopia zapasowa”.
+4. **„Motyw”**: przełącznik segmentowy „Auto”, „Jasny”, „Ciemny” (punkt 2.1).
+5. **Stopka** na dole ekranu.
+
+### 3.7 Stopka
+
+Linia `--line` u góry, 14 px, kolor `--mut`. Z lewej „Centrum drużyny siatkówki · przygotowania do WOMY Warszawa”, z prawej link „Kod na GitHubie” (`https://github.com/nikodynn/WOMy`, podkreślony, w kolorze tekstu). Na telefonie stopka jest tylko na ekranie Więcej i na ekranie logowania, na komputerze na każdym ekranie.
 
 ---
 
-## 4. Zakładka „Ustawienia R1–R6” (`#ustawienia`)
+## 4. Zakładka „Boisko” (`#ustawienia`)
 
-Dwie kolumny: z lewej **boisko** (maks. 460 px) z legendą, z prawej **panel sterowania**. Przy ≤ 900 px panel jest pod boiskiem, a boisko ma maks. 520 px i jest wyśrodkowane.
+Telefon, od góry: przełącznik „Ustawienie”, karta boiska (maks. 520 px, wyśrodkowana) z legendą, panel sterowania. Komputer: z lewej karta boiska (maks. 470 px) z legendą na całą wysokość, z prawej przełącznik „Ustawienie” i pod nim panel sterowania.
 
 ### 4.1 Boisko (SVG 300×350)
 
 | Warstwa | Opis |
 |---|---|
-| Tło | cały prostokąt `#1a4f96` (strefa wolna), zaokrąglenie rogów 14 px, cień `0 10px 30px` |
+| Karta boiska | `.court-card`: tło `#1a4f96`, zaokrąglenie 20 px, padding 6 px, cień `0 8px 24px rgba(18,59,115,.25)`; wewnątrz SVG z prostokątem `#1a4f96` (strefa wolna) o zaokrągleniu 14 |
 | Napis nad siatką | „Siatka · strona rywala”, 11 px, `#c9d7ee`, wyśrodkowany |
 | Siatka | pas `#0f1c2e` (7 jednostek) z białą taśmą (3 jednostki) u góry, szerszy niż boisko |
 | Boisko | kwadrat 270×270 `#ef8a3a` z białą linią 2 px; pas strefy ataku do linii 3 m w kolorze `#e67d2e`, linia 3 m biała |
-| Numery stref | „1”–„6”, Barlow Condensed 700, 30 px, biały o kryciu 0,32. Widoczne tylko w trybach „Strefy (formalnie)” i „Nasza zagrywka” |
+| Numery stref | „1”–„6”, Barlow Condensed 700, 30 px, biały o kryciu 0,32. Widoczne tylko w trybach „Strefy” i „Nasza zagrywka” |
 | Strzałki ruchu | tylko w trybie „Przyjęcie zagrywki” (punkt 4.4) |
 | Żetony | 7 żetonów (punkt 4.2) |
 | Podpis pod boiskiem | „Linia końcowa i pole zagrywki”, 10 px, `#c9d7ee`. Podczas animacji zamienia się w żółty podpis etapu, 13 px, pogrubiony |
@@ -271,11 +354,11 @@ Koło o promieniu 19, biała obwódka 2,5. W środku: numer zawodnika przypisane
 | Libero `L` | „L” | `#24a866` | biały |
 
 - Każdy żeton ma etykietę dostępności z imieniem i nazwiskiem albo nazwą roli.
-- **Libero** zastępuje środkowego z tylnej linii we wszystkich trybach poza „Strefy (formalnie)”. Wyjątek: w trybie „Nasza zagrywka”, gdy ten środkowy zagrywa ze strefy 1, zostaje on na boisku. Żeton, którego nie ma na boisku, płynnie znika (krycie 0, 0,45 s) w miejscu swojego zastępcy.
-- Zmiana ustawienia albo trybu: żetony przesuwają się płynnie w 0,7 s (`cubic-bezier(.3,.7,.2,1)`). W animacji „Odtwórz całą akcję” ruch trwa 2 s (`cubic-bezier(.45,.05,.3,1)`).
+- **Libero** zastępuje środkowego z tylnej linii we wszystkich trybach poza „Strefy”. Wyjątek: w trybie „Nasza zagrywka”, gdy ten środkowy zagrywa ze strefy 1, zostaje on na boisku. Żeton, którego nie ma na boisku, płynnie znika (krycie 0, 0,45 s) w miejscu swojego zastępcy.
+- Zmiana ustawienia albo trybu: żetony przesuwają się płynnie w 0,7 s (`cubic-bezier(.3,.7,.2,1)`). W animacji „Odtwórz akcję” ruch trwa 2 s (`cubic-bezier(.45,.05,.3,1)`).
 - Błąd ustawienia: żetony winnych zawodników mają czerwoną obwódkę `#ff2d2d` o grubości 4.
 
-**Legenda** pod boiskiem (14 px, `--mut`, kółka 12 px):
+**Legenda** pod boiskiem, w jednym łamanym wierszu (12,5 px, `--mut`, kółka 10 px):
 - „Rozgrywający” (żółte),
 - „Atakujący” (malinowe),
 - „Przyjmujący” (niebieskie),
@@ -288,9 +371,9 @@ Ustawienie przy przyjęciu zagrywki jest stałe: pochodzi tylko z tabeli w punkc
 
 **Wygląd**
 
-- Koło 40×40 px w prawym górnym rogu boiska (4 px od krawędzi), bez tła i ramki.
-- Ikona kłódki 17×17 px, obrys 2,2 px.
-- W obu stanach ten sam kolor i krycie: biały, krycie 0,45 (0,9 po najechaniu albo przy fokusie). Stan rozróżnia tylko ikona.
+- Koło 44×44 px w prawym górnym rogu boiska, bez tła i ramki.
+- Ikona kłódki 18×18 px, obrys 2,2 px.
+- W obu stanach ten sam kolor i krycie: biały, krycie 0,7 (1 po najechaniu albo przy fokusie). Stan rozróżnia tylko ikona.
 - **Zamknięta:** kabłąk wpięty w korpus z obu stron. Etykieta i podpowiedź: „Pozycje zablokowane – kliknij, aby przesuwać u siebie”.
 - **Otwarta:** kabłąk podniesiony i odpięty z prawej strony (prawe ramię kończy się wyraźnie nad korpusem). Etykieta i podpowiedź: „Przesuwasz pozycje u siebie (podgląd) – kliknij, aby zablokować”.
 
@@ -319,21 +402,21 @@ Ustawienie przy przyjęciu zagrywki jest stałe: pochodzi tylko z tabeli w punkc
 
 Od góry:
 
-1. Etykieta „Ustawienie” (`--mut`) i chipy w kolejności meczowej: „R1”, „R6”, „R5”, „R4”, „R3”, „R2”. Wybrany chip jest ciemny. Domyślnie wybrane jest R1.
-2. Etykieta „Moment akcji” i chipy: „Strefy (formalnie)”, „Przyjęcie zagrywki”, „Nasza zagrywka”, „Gra po przejściu”. Domyślnie wybrane są „Strefy (formalnie)”.
-3. Dwa przyciski:
-   - „Odtwórz całą akcję”, a pod nim drobny szary podpis (13 px) „przyjęcie → rozegranie → atak → powrót”,
-   - „Następny obrót”: przechodzi do kolejnego ustawienia w kolejności meczowej (R1 → R6 → … → R2 → R1).
-4. Linia oddzielająca, potem **panel informacji**:
-   - tytuł „R*n* · rozgrywający w strefie *n*” (30 px),
-   - wiersze z etykietą `--mut` i wartością 600:
-     - „Przód 4–3–2”: trzy nazwiska ze stref 4, 3, 2, oddzielone „ · ”,
-     - „Tył 5–6–1”: trzy nazwiska ze stref 5, 6, 1 (z libero zamiast środkowego, jeśli wchodzi),
+1. Etykieta sekcji „USTAWIENIE” i przełącznik segmentowy w kolejności meczowej: „R1”, „R6”, „R5”, „R4”, „R3”, „R2” (Barlow Condensed 18 px). Domyślnie wybrane jest R1. Na telefonie przełącznik stoi nad boiskiem.
+2. Etykieta „MOMENT AKCJI” i pigułki: „Strefy”, „Przyjęcie zagrywki”, „Nasza zagrywka”, „Gra po przejściu”. Domyślnie wybrane są „Strefy”.
+3. Jeden wiersz przycisków (52 px, zaokrąglenie 14):
+   - główny „Odtwórz akcję” z ikoną trójkąta, z podpowiedzią „przyjęcie → rozegranie → atak → powrót”,
+   - drugorzędny „Następny obrót →”: przechodzi do kolejnego ustawienia w kolejności meczowej (R1 → R6 → … → R2 → R1).
+4. **Karta opisu**:
+   - tytuł „R*n* · rozgrywający w strefie *n*” (Barlow Condensed 22 px, komputer 26 px),
+   - siatka z etykietą `--mut` i pogrubioną wartością:
+     - „Przód”: trzy nazwiska ze stref 4, 3, 2, oddzielone „ · ”,
+     - „Tył”: trzy nazwiska ze stref 5, 6, 1 (z libero zamiast środkowego, jeśli wchodzi),
      - „Zagrywa”: osoba ze strefy 1.
 
-     Zamiast nazwiska, gdy rola nie ma przypisanej osoby, stoi nazwa roli. Przy ≤ 460 px etykiety są nad wartościami.
-   - w trybach „Strefy (formalnie)” i „Przyjęcie zagrywki” komunikat o przepisach (punkt 4.6),
-   - w trybie „Przyjęcie zagrywki”, u każdego, gdy pozycje na boisku w bieżącym ustawieniu (z podglądu, punkt 4.3) różnią się od tabeli: przycisk tekstowy „Przywróć domyślne ustawienie przyjęcia” dla bieżącego ustawienia (działanie w punkcie 4.3).
+     Zamiast nazwiska, gdy rola nie ma przypisanej osoby, stoi nazwa roli.
+   - w trybach „Strefy” i „Przyjęcie zagrywki” komunikat o przepisach (punkt 4.6),
+   - w trybie „Przyjęcie zagrywki”, u każdego, gdy pozycje na boisku w bieżącym ustawieniu (z podglądu, punkt 4.3) różnią się od tabeli: czerwony przycisk tekstowy „Przywróć domyślne ustawienie przyjęcia” dla bieżącego ustawienia (działanie w punkcie 4.3).
 
 Kliknięcie ustawienia, trybu albo „Następny obrót” przerywa animację.
 
@@ -347,7 +430,7 @@ Kliknięcie ustawienia, trybu albo „Następny obrót” przerywa animację.
 
 Strefa roli po obrotach: `((p − 1 − k) mod 6) + 1`, gdzie *p* to strefa w R1, a *k* = `(7 − R) mod 6`. Strefy 2, 3, 4 to przód, a 1, 5, 6 to tył.
 
-**„Strefy (formalnie)”:** każdy w środku swojej strefy. Środki stref (x, y):
+**„Strefy”:** każdy w środku swojej strefy. Środki stref (x, y):
 - 1: (0,83, 0,80), 2: (0,83, 0,16), 3: (0,50, 0,16),
 - 4: (0,17, 0,16), 5: (0,17, 0,80), 6: (0,50, 0,80).
 
@@ -387,7 +470,7 @@ R1 jest wyjątkiem (atakujący w strefie 4): atakujący idzie na lewe skrzydło,
 - przód: przyjmujący 0,17 / 0,12, środkowy 0,50 / 0,10, rozgrywający albo atakujący 0,83 / 0,12,
 - tył: libero albo środkowy 0,17 / 0,80, przyjmujący 0,50 / 0,88, rozgrywający albo atakujący 0,83 / 0,80.
 
-**„Odtwórz całą akcję”**: cztery etapy po kolei (łącznie 10,9 s). Podpis każdego etapu jest na dole boiska.
+**„Odtwórz akcję”**: cztery etapy po kolei (łącznie 10,9 s). Podpis każdego etapu jest na dole boiska.
 
 | Etap | Podpis | Start | Co się dzieje |
 |---|---|---|---|
@@ -399,15 +482,15 @@ R1 jest wyjątkiem (atakujący w strefie 4): atakujący idzie na lewe skrzydło,
 
 ### 4.6 Sprawdzanie przepisów
 
-Działa w trybach „Strefy (formalnie)” i „Przyjęcie zagrywki”.
+Działa w trybach „Strefy” i „Przyjęcie zagrywki”.
 
 - Pary przód–tył: 4–5, 3–6 i 2–1. Zawodnik z przodu musi mieć mniejsze y (stać bliżej siatki) niż jego para z tyłu.
 - Rzędy: 4 musi być na lewo od 3, a 3 na lewo od 2. Tak samo 5 na lewo od 6, a 6 na lewo od 1.
 
 | Wynik | Wygląd i treść |
 |---|---|
-| poprawnie | zielony kafelek: „Ustawienie zgodne z przepisami.” |
-| błąd | czerwony kafelek: pogrubione „Błąd ustawienia”, potem „ (zaznaczone na czerwono):”, a pod spodem po jednym zdaniu na błąd: „*Imię Nazwisko* (strefa *a*) musi stać bliżej siatki niż *Imię Nazwisko* (strefa *b*).” albo „… musi stać bardziej w lewo niż … (strefa *b*).”. Do tego czerwone obwódki na żetonach |
+| poprawnie | zielone pole (`--okbg`, tekst `--good-t`, 600) z ptaszkiem: „Ustawienie zgodne z przepisami.” |
+| błąd | czerwone pole (`--errbg`): pogrubione „Błąd ustawienia”, potem „ (zaznaczone na czerwono):”, a pod spodem po jednym zdaniu na błąd: „*Imię Nazwisko* (strefa *a*) musi stać bliżej siatki niż *Imię Nazwisko* (strefa *b*).” albo „… musi stać bardziej w lewo niż … (strefa *b*).”. Do tego czerwone obwódki na żetonach |
 
 ### 4.7 Ołówek i podgląd zmian (`#editbtn`)
 
@@ -415,15 +498,15 @@ Ołówek pozwala sprawdzić na boisku inny skład bez zmieniania składu drużyn
 
 **Ołówek**
 
-- Koło 40×40 px w lewym górnym rogu boiska (4 px od krawędzi), symetrycznie do kłódki. Bez tła i ramki.
-- Ikona ołówka 17×17 px, obrys 2,2 px, kolor biały, krycie 0,45 (0,9 po najechaniu albo przy fokusie), czyli jak kłódka.
+- Koło 44×44 px w lewym górnym rogu boiska, symetrycznie do kłódki. Bez tła i ramki.
+- Ikona ołówka 18×18 px, obrys 2,2 px, kolor biały, krycie 0,7 (1 po najechaniu albo przy fokusie), czyli jak kłódka.
 - Etykieta i podpowiedź: „Zmień zawodników na boisku (tylko podgląd)”. `aria-pressed` pokazuje, czy tryb zmiany jest włączony.
-- Kliknięcie włącza **tryb zmiany**. Ikona zmienia się wtedy w ptaszka (17×17 px, `#52d28f`, krycie 1). Ponowne kliknięcie kończy tryb zmiany.
+- Kliknięcie włącza **tryb zmiany**. Ikona zmienia się wtedy w ptaszka (`#52d28f`, krycie 1). Ponowne kliknięcie kończy tryb zmiany.
 - Tryb zmiany wyłącza się po wyjściu z zakładki i po odświeżeniu strony. Podgląd zostaje.
 
 **Tryb zmiany**
 
-- Żetony stojące na boisku są przyciskami (`role="button"`, `aria-pressed`). Etykieta ma postać „Imię Nazwisko (Rola)”, a przy pustej roli „Rola: nie przypisano”. Wybiera się je klawiszem Tab, a potem Enter albo Spacją. Kursor nad żetonem to „rączka”. Żetonu, którego w danym trybie nie ma na boisku (np. libero w „Strefach (formalnie)”), nie da się wybrać.
+- Żetony stojące na boisku są przyciskami (`role="button"`, `aria-pressed`). Etykieta ma postać „Imię Nazwisko (Rola)”, a przy pustej roli „Rola: nie przypisano”. Wybiera się je klawiszem Tab, a potem Enter albo Spacją. Kursor nad żetonem to „rączka”. Żetonu, którego w danym trybie nie ma na boisku (np. libero w „Strefach”), nie da się wybrać.
 - **Klik w żeton** zaznacza go. Zaznaczony żeton ma żółtą obwódkę `#ffd23f` (koło o promieniu 24, grubość 4). Fokus z klawiatury to biała przerywana obwódka (promień 28,5, grubość 2,5, kreski 4/3).
 - **Klik w drugi żeton** zamienia tych dwóch zawodników rolami. Jedna z ról może być pusta.
 - Ponowny klik w zaznaczony żeton, „Anuluj” albo `Esc` odznacza żeton.
@@ -441,7 +524,7 @@ Ołówek pozwala sprawdzić na boisku inny skład bez zmieniania składu drużyn
 
 - Skład drużyny się nie zmienia: podgląd nie trafia do bazy (`put`, `upd`, `del`) ani do kopii zapasowej. Zakładki Skład i Mecze dalej korzystają z pierwszego składu trenera. Podgląd działa także dla osób, które nie mogą edytować składu.
 - Podgląd jest zapisany w localStorage pod kluczem `podglad` (punkt 12.1).
-- Gdy podgląd różni się od pierwszego składu, nad boiskiem jest pasek. Ma tło `--card`, żółtą kreskę `--ball` 4 px z lewej, zaokrąglenie 10 px, tekst 14 px, 600. Na pasku jest napis „Podgląd zmian – ustawienie drużyny się nie zmienia.” i przycisk „Wróć do ustawienia drużyny”, który przywraca ustawienie wyjściowe ze Składu. Ten sam pasek pokazuje podgląd pozycji przyjęcia (punkt 4.3). Przy obu podglądach pasek jest jeden, a przycisk czyści oba. Gdy po kolejnych zmianach skład znowu jest taki jak pierwszy, podgląd i pasek znikają same.
+- Gdy podgląd różni się od pierwszego składu, nad boiskiem jest pasek. Ma tło `--card`, ramkę `--line`, żółtą kreskę `--ball` 4 px z lewej, zaokrąglenie 12 px, tekst 14 px, 600. Na pasku jest napis „Podgląd zmian – ustawienie drużyny się nie zmienia.” i przycisk „Wróć do ustawienia drużyny”, który przywraca ustawienie wyjściowe ze Składu. Ten sam pasek pokazuje podgląd pozycji przyjęcia (punkt 4.3). Przy obu podglądach pasek jest jeden, a przycisk czyści oba. Gdy po kolejnych zmianach skład znowu jest taki jak pierwszy, podgląd i pasek znikają same.
 - Wyjście z zakładki i odświeżenie strony **nie** kończą podglądu. Podgląd kończy się (boisko wraca do pierwszego składu) tylko:
   - po kliknięciu „Wróć do ustawienia drużyny”,
   - po wylogowaniu (tryb Supabase),
@@ -451,11 +534,13 @@ Ołówek pozwala sprawdzić na boisku inny skład bez zmieniania składu drużyn
 
 ## 5. Zakładka „Mecze” (`#mecz`)
 
-Nagłówek zakładki: tytuł „Mecze”, a z prawej przycisk **+** (`#plusm`, etykieta i podpowiedź „Dodaj nowy mecz”). Przycisk + jest ukryty, gdy trwa mecz.
+Nagłówek ekranu: tytuł „Mecze” (Barlow Condensed 28 px), a z prawej przycisk główny „Nowy mecz” z ikoną + (`#plusm`). Przycisk jest ukryty, gdy na tym urządzeniu trwa zapis meczu, oraz dla osób bez prawa zapisu meczów.
 
-### 5.1 Widok bez trwającego meczu
+Na telefonie ekran pokazuje albo listę, albo szczegóły jednego meczu, albo trwający mecz. Na komputerze lista i szczegóły stoją obok siebie (lista maks. 380 px z lewej, szczegóły z prawej). Bez meczu w adresie komputer pokazuje obok listy szczegóły najnowszego zakończonego meczu, a wybrany wiersz listy ma tło `--sel`.
 
-1. **Formularz nowego meczu** (tylko po kliknięciu +; przycisk zamienia się wtedy w ×):
+### 5.1 Lista meczów
+
+1. **Formularz nowego meczu** (karta pod nagłówkiem, po kliknięciu „Nowy mecz”):
 
    | Pole | Typ | Domyślnie / podpowiedź |
    |---|---|---|
@@ -464,90 +549,79 @@ Nagłówek zakładki: tytuł „Mecze”, a z prawej przycisk **+** (`#plusm`, e
    | „Zaczynamy w” | lista „R1”, „R6”, „R5”, „R4”, „R3”, „R2” | R1 |
    | „Pierwsza zagrywka” | lista „Rywal (przyjmujemy)”, „My” | Rywal (przyjmujemy) |
 
-   Przyciski: „Zacznij mecz” oraz tekstowy „Anuluj”. Kursor od razu stoi w polu „Rywal”. Po starcie mecz dostaje kopię ustawienia wyjściowego (`lu`), a urządzenie zapamiętuje go jako aktywny (localStorage `am`).
+   Przyciski: główny „Zacznij mecz” oraz szary tekstowy „Anuluj”. Kursor od razu stoi w polu „Rywal”. Po starcie mecz dostaje kopię ustawienia wyjściowego (`lu`), a urządzenie zapamiętuje go jako aktywny (localStorage `am`).
 
-2. **Pasek „Mecz w trakcie”** (gdy są niezakończone mecze): kafelek `--card` z pomarańczową kreską po lewej. Dla każdego meczu: „Mecz w trakcie: **Rywal** (RRRR-MM-DD)”, chip „Kontynuuj” i tekstowy „Usuń” (z potwierdzeniem).
+2. **Granatowa karta każdego niezakończonego meczu** (tło `--navy`, zaokrąglenie 16):
+   - żółte „W TRAKCIE” z kropką (12 px, 700),
+   - pogrubione „vs *Rywal* · set *n*”,
+   - szare „*dzień* *miesiąc* · w setach *a*:*b*” (liczą się tylko zakończone sety, bez bieżącego),
+   - z prawej wynik bieżącego seta „12:9” (Barlow Condensed 34 px),
+   - żółty przycisk „Kontynuuj” (osoby z prawem zapisu meczu) albo „Podgląd” (pozostali).
 
-3. **Lista zakończonych meczów**, od najnowszej daty. Wiersz:
-   - kolorowe pole z wynikiem w setach „W:P” (22 px, Barlow Condensed): zielone przy wygranej, czerwone przy przegranej, szare przy remisie,
-   - pogrubiony rywal, pod nim szare „RRRR-MM-DD · 25:20, 18:25” (wyniki setów),
-   - z prawej chip „Statystyki” (otwiera Statystyki z tym meczem) i tekstowy „Usuń”.
+   Karta poza przyciskiem jest linkiem do szczegółów meczu. Usuwanie meczu jest tylko w szczegółach.
 
-   Bez zakończonych meczów: „Nie ma jeszcze zakończonych meczów. Kliknij **+** w prawym górnym rogu, żeby zacząć nowy.”
+3. **„Zakończone”** (etykieta sekcji) i karta z wierszami, od najnowszej daty. Cały wiersz (min. 68 px) jest linkiem do `#mecz/<id>`:
+   - pole wyniku w setach 50×44 px (Barlow Condensed 22 px, zaokrąglenie 10): wygrana `--okbg` z tekstem `--good-t`, przegrana `--errbg` z tekstem `--bad`, remis szare (`--sel`),
+   - pogrubiony rywal, pod nim szare „12 gru · 25:20, 18:25, 15:11” (wyniki setów),
+   - strzałka „›”.
 
-**W trybie Supabase** mecze zapisują i usuwają trener oraz statystyk. Zawodnik nie widzi +, „Kontynuuj” ani „Usuń”, a pusta lista to „Nie ma jeszcze zakończonych meczów.” Przy trwającym meczu ma chip „Podgląd”: tablica wyniku, stan (ustawienie, „Zagrywamy · zagrywa *osoba*” albo „Przyjmujemy”), chip „Wróć do listy” i dziennik akcji, bez przycisków zapisu. Podgląd zmienia się na żywo i zamyka się sam, gdy mecz się skończy.
+   Bez zakończonych meczów: „Nie ma jeszcze zakończonych meczów. Kliknij **Nowy mecz**, żeby zacząć.” (bez prawa zapisu: „Nie ma jeszcze zakończonych meczów.”).
 
-### 5.2 Widok trwającego meczu (od góry)
+**Podgląd trwającego meczu** (osoby bez prawa zapisu, przycisk „Podgląd”): tablica wyniku bez przycisków, karta stanu z przyciskiem „Wróć do listy” i „Ostatnie akcje”. Podgląd zmienia się na żywo i zamyka się sam, gdy mecz się skończy.
 
-1. **Tablica wyniku** (tło `--deep`, zaokrąglenie 16, siatka 3×2):
-   - rząd 1: „My”, „Set *n*” (żółte, 20 px), nazwa rywala (14–17 px, łamana, nigdy ucinana),
-   - rząd 2: nasz wynik, wyniki poprzednich setów „25:20, 18:25” (13 px), wynik rywala.
-   - Liczby: Barlow Condensed 700, 56–110 px. Wyniki zawsze w jednym rzędzie, niezależnie od długości nazwy.
+### 5.2 Szczegóły meczu (`#mecz/<id>`)
 
-2. **Stan:** pomarańczowe pole „R*n*” (44 px), pogrubione „Przyjmujemy” albo „Zagrywamy”, przy zagrywce dopisek „ · zagrywa *Imię Nazwisko*”. Obok przycisk-chip „Pokaż ustawienie”, który otwiera Ustawienia w tym obrocie w trybie przyjęcia.
+Od góry:
 
-3. **Szybki zapis** (kafelek `--card`):
-   - **„1. Przyjęcie: kto i jak?”** (gdy przyjmujemy): trzech przyjmujących z bieżącego ustawienia (przyjmujący 1, przyjmujący 2 i libero), od lewej, tak jak stoją w przyjęciu. Wiersz: krótka nazwa („#11 Alicja L.”) i trzy przyciski:
-     - „Błąd” (czerwona ramka i tekst),
-     - „Pozytywne” (zwykły),
-     - „Idealne” (zielona ramka i tekst).
+1. **Granatowy nagłówek** (zaokrąglenie 16): link „‹ Mecze” (na komputerze ukryty, bo lista jest obok); pod nim w trzech kolumnach: z lewej „My” i nasz wynik w setach (Barlow Condensed 64 px, komputer 80 px), na środku pigułka „Wygrana” (zielona), „Przegrana” (czerwona) albo „Remis” (szara) i data, z prawej nazwa rywala i jego wynik. Dla niezakończonego meczu pigułka „W trakcie” (żółta), a wynik liczy tylko zakończone sety.
+2. **Kafelki setów**: „Set *n*” i wynik (Barlow Condensed 28 px), trzy w rzędzie, kolejne w następnych rzędach. Wynik zielony przy wygranym secie, czerwony przy przegranym.
+3. **„W skrócie”** (karta): trzy liczby (30 px) z podpisami: side-out % (`--blue-t`), break % (`--peach-ink`), asy. Gdy któreś ustawienie ma ujemny bilans, pod nimi czerwone pole: „Najwięcej punktów straciliśmy w R*n* (−x)” (ustawienie z najniższym bilansem).
+4. **„Najwięcej punktów”** (karta, obok „W skrócie” na komputerze): trzech zawodników z największą liczbą punktów (atak + as + blok punktowy), z numerem miejsca w kółku 24 px (pierwsze żółte, pozostałe `--rank`) i „**n** pkt”. Ukryta, gdy w meczu nie ma akcji zawodników.
+5. **„Filmy z meczu”** (karta-link, tylko gdy mecz ma filmy): ikona odtwarzania, pod tytułem „*N* filmy · *M* komentarzy” (z odmianą). Otwiera Filmy z filtrem tego meczu (punkt 7.2).
+6. Dla niezakończonego meczu: „Kontynuuj mecz” (przycisk główny) albo „Podgląd meczu”.
+7. Granatowy przycisk na całą szerokość „Wszystkie statystyki meczu →”: otwiera Statystyki z „Mecz” = ten mecz i „Zawodnik” = „Wszyscy zawodnicy”.
+8. Czerwony tekstowy „Usuń mecz” (osoby z prawem zapisu meczu): pierwsze kliknięcie zmienia napis na „Na pewno?” na 3 s, drugie usuwa mecz i wraca do listy (bez komunikatu „Nie ma takiego meczu.”).
 
-     Kliknięty przycisk robi się ciemny. Na komputerze nazwa ma kolumnę do 220 px, a przyciski po 170 px. Na telefonie nazwa jest nad trzema równymi przyciskami.
-   - **„1. Zagrywka”** (gdy zagrywamy): jeden wiersz z krótką nazwą zagrywającego i szarym dopiskiem „zagrywa” oraz przyciski „Błąd” (czerwony), „Pozytywna”, „As” (zielony).
-   - **„2. Jak skończyła się akcja?”**: dwie grupy dużych przycisków (54 px):
-     - „Punkt dla nas”: zielone, biały tekst: „Atak”, „Blok”, „Błąd rywala”,
-     - „Punkt dla rywala”: czerwone: „Błąd ataku”, „Zablokowani”, „Atak rywala”, „Inny błąd”.
+### 5.3 Trwający mecz
 
-     Kliknięty przycisk, który czeka na wybór zawodnika, ma żółtą obwódkę 4 px.
-   - **Panel „kto?”** (po kliknięciu „Atak”, „Blok”, „Błąd ataku”, „Zablokowani” albo „Atak w grze (0)”): pytanie „*Nazwa*: kto?”, chipy zawodników i chip „Bez zawodnika” oraz tekstowy „Anuluj”. Zawodnicy z przodu mają pomarańczową ramkę i są pierwsi, zawodnicy z tyłu mają dopisek „ · 2. linia”.
+Widok zapisu otwiera się na `#mecz`, gdy urządzenie ma aktywny mecz. Na komputerze tablica wyniku zajmuje całą szerokość, pod nią z lewej karta stanu i sekcje 1–3, a z prawej wąska kolumna (maks. 340 px) z Cofnij, Zmiana i „Ostatnie akcje”. Na telefonie te elementy są pod sekcjami.
 
-     | Akcja | Kto jest do wyboru |
-     |---|---|
-     | Atak, Błąd ataku, Zablokowani, Atak w grze | przód bez rozgrywającego oraz przyjmujący i atakujący z tyłu; nigdy libero ani środkowy z tyłu |
-     | Blok | tylko przód (z rozgrywającym, jeśli jest z przodu) |
+1. **Tablica wyniku** (tło `--navy`, zaokrąglenie 16):
+   - u góry żółte „● MECZ W TRAKCIE” i szare „vs *Rywal* · *data*”,
+   - „My” i nasz wynik seta (Barlow Condensed 76 px, komputer 96 px), na środku żółte „Set *n*”, pod nim „*a* : *b* w setach” i wyniki poprzednich setów „25:20, 18:25”, z prawej nazwa rywala (łamana, nigdy ucinana) i jego wynik,
+   - przyciski (44 px, zaokrąglenie 10): „Następny set” (przezroczysty, biała ramka; otwiera i zamyka formularz następnego seta), „Zakończ mecz” (żółty; pierwsze kliknięcie: „Na pewno zakończyć?”), „Anuluj mecz” (jasnoczerwony tekst; pierwsze kliknięcie: „Usunąć cały mecz?” na 3 s, drugie usuwa trwający mecz ze wszystkimi setami i akcjami, wraca do listy i pokazuje komunikat; anulowany mecz nie trafia do statystyk). Na telefonie przyciski są w wierszu pod wynikiem, na komputerze w prawym górnym rogu tablicy.
+2. **Formularz „Następny set”** (karta pod tablicą, gdy otwarty): „Zaczynamy w” (domyślnie bieżące ustawienie), „Pierwsza zagrywka” („Rywal”, „My”), przycisk główny „Zacznij set *n+1*” i szary „Anuluj”.
+3. **Karta stanu:** pomarańczowe pole „R*n*” (44 px), pogrubione „Przyjmujemy” albo „Zagrywamy”, pod spodem szare „zagrywa rywal” albo „zagrywa *Imię I.*”. Z prawej przycisk „Pokaż ustawienie”, który otwiera Boisko w tym obrocie w trybie przyjęcia.
+4. **„1. Przyjęcie – kto i jak?”** (karta, gdy przyjmujemy): trzech przyjmujących z bieżącego ustawienia (przyjmujący 1, przyjmujący 2 i libero, od lewej tak, jak stoją w przyjęciu; libero z szarym dopiskiem „· libero”). Wiersz: krótka nazwa („#11 Alicja L.”) i trzy równe przyciski (44 px, ramka 1,5 px, zaokrąglenie 10): „Błąd” (czerwona ramka i tekst), „Pozytywne”, „Idealne” (zielona ramka i tekst). Wybrany przycisk jest granatowy z białym tekstem; ponowne kliknięcie go odznacza. Na telefonie nazwa jest nad przyciskami, na komputerze w kolumnie 170 px.
 
-     Ponowne kliknięcie tego samego przycisku zamyka panel.
-   - **„W trakcie akcji:”** chip „Atak w grze (0)”: zapisuje atak 0 wybranego zawodnika bez punktu.
+   **„1. Zagrywka”** (gdy zagrywamy): jeden wiersz z krótką nazwą zagrywającego i szarym „· zagrywa” oraz przyciski „Błąd”, „Pozytywna”, „As”.
+5. **„2. W trakcie akcji”** (karta): dwa duże przyciski (48 px, komputer 52 px) „Atak w grze (0)” i „Obrona”. Wybrany jest granatowy z żółtą obwódką 3 px i otwiera pod spodem panel „*Atak w grze*: kto?” albo „Obrona: kto?”. Wybór osoby od razu zapisuje akcję bez punktu, zamyka panel i dopisuje wiersz w „Ostatnie akcje”. Ponowne kliknięcie wybranego przycisku albo „Anuluj” zamyka panel. Pod chipami szara notka „Wybór osoby od razu zapisuje akcję. *Nazwa* nie zmienia wyniku.”
+6. **„3. Jak skończyła się akcja?”** (karta):
+   - zielona etykieta „PUNKT DLA NAS” i trzy zielone przyciski (54 px, komputer 58 px): „Atak”, „Blok”, „Błąd rywala”,
+   - czerwona etykieta „PUNKT DLA RYWALA” i cztery czerwone: „Błąd ataku”, „Zablokowani”, „Atak rywala”, „Inny błąd” (na telefonie 2×2, na komputerze w jednym rzędzie),
+   - po „Atak”, „Blok”, „Błąd ataku” albo „Zablokowani” pod daną grupą otwiera się panel „*Nazwa*: kto?” z chipami zawodników, chipem „Bez zawodnika” i szarym „Anuluj”; przycisk, który czeka na wybór, ma żółtą obwódkę 3 px. Ponowne kliknięcie tego samego przycisku zamyka panel,
+   - szara etykieta „BEZ SZCZEGÓŁÓW” i dwa przyciski 48 px na białym tle: „+1 Punkt dla nas” (zielona ramka i tekst) i „+1 Punkt dla rywala” (czerwona). Dodają punkt bez powodu i bez zawodnika.
 
-4. Dwa przyciski **bez szczegółów** (52 px, w dwóch kolumnach): zielony „Punkt dla nas” i czerwony „Punkt dla rywala”, a pod napisem drobne „bez szczegółów”. Dodają punkt bez powodu i bez zawodnika.
+   **Kto jest w panelu „kto?”** (zawodnicy z przodu mają pomarańczową ramkę 2 px i są pierwsi, w kolejności stref 4, 3, 2; zawodnicy z tyłu mają szary dopisek „· 2. linia”):
 
-5. **„Ostatnia akcja (nasz punkt), dlaczego?”** albo „(punkt rywala)” (po pierwszym punkcie): chipy z powodem. Wybrany powód jest ciemny, a ponowne kliknięcie go kasuje.
-   - nasz punkt: „Atak”, „Blok”, „As”, „Błąd rywala”,
-   - punkt rywala: „Błąd zagrywki”, „Błąd ataku”, „Zablokowani”, „Złe przyjęcie”, „Atak rywala”, „Inny błąd”.
+   | Akcja | Kto jest do wyboru |
+   |---|---|
+   | Atak, Błąd ataku, Zablokowani, Atak w grze | przód bez rozgrywającego oraz przyjmujący i atakujący z tyłu; nigdy libero ani środkowy z tyłu |
+   | Blok | tylko przód (z rozgrywającym, jeśli jest z przodu) |
+   | Obrona | wszyscy na boisku, także libero |
 
-6. Przyciski:
-   - „Zmiana zawodnika” (z licznikiem „ · N w secie”, gdy były zmiany),
-   - „Cofnij ostatnią akcję” (nieaktywny, gdy w secie nic nie ma),
-   - „Zakończ mecz” (pierwsze kliknięcie zmienia napis na „Na pewno zakończyć?”),
-   - „Anuluj mecz” (czerwony tekstowy przycisk): pierwsze kliknięcie zmienia napis na „Usunąć cały mecz?” na 3 s, drugie usuwa trwający mecz w całości, ze wszystkimi setami i akcjami, i wraca do listy meczów. Anulowany mecz nie trafia do statystyk.
+   Gdy w składzie brakuje ról: „Przypisz zawodników do ról w zakładce Skład, żeby strona wiedziała, kto jest na boisku (obwódka) i kto zagrywa.”
+7. **Cofnij i Zmiana** (dwa przyciski obok siebie, 48 px): „Cofnij” z ikoną strzałki (nieaktywny, gdy w secie nic nie ma) i „Zmiana” (podpowiedź „Zmiana zawodnika”, z licznikiem „ · N w secie”, gdy były zmiany). „Zmiana” otwiera panel zmiany (wybrany: granatowy):
+   - krok 1: „Kto schodzi?”, chipy osób na boisku według bieżącego składu meczu (z libero), np. „#11 Alicja L. · Przyjmujący 2”, i szary „Anuluj”,
+   - krok 2: „Kto wchodzi za #11 Alicja L. (Przyjmujący 2)?”, chipy osób z ławki (spoza składu meczu), według numeru, z pozycjami po przecinku, np. „#7 Iga S. · Przyjmujący, Libero”. Bez ławki: „Brak zawodników na ławce. Dodaj ich w zakładce Skład.” Szare „Wstecz” i „Anuluj”.
+8. **„Ostatnie akcje”** (karta): najnowsze na górze, jeden wiersz na jedno kliknięcie; 3 wiersze na telefonie, 8 na komputerze. Z prawej wynik seta po tej akcji (pogrubiony; zielony po naszym punkcie, czerwony po punkcie rywala, szary po akcji bez punktu):
+   - punkt: „R6 · przyjęcie + · **Atak** #2 Basia K.” albo „R1 · zagrywka · **Punkt dla rywala**” (pogrubiony powód, potem zawodnik, jeśli był); jakość przyjęcia „−”, „+” albo „#”,
+   - akcja bez punktu: „#5 Katarzyna Zielińska · Obrona”, „#5 Katarzyna Zielińska · Atak 0”, „#4 Dorota Zielińska · Przyjęcie Pozytywne”,
+   - zmiana: „**Zmiana:** #7 Iga Szymańska za #11 Alicja Lewandowska (Przyjmujący 2)”.
 
-7. **Panel zmiany zawodnika** (po kliknięciu „Zmiana zawodnika”; ponowne kliknięcie go zamyka):
-   - krok 1: „Kto schodzi?”, chipy osób na boisku według bieżącego składu meczu (z libero), np. „#11 Alicja L. · Przyjmujący 2”, i tekstowy „Anuluj”,
-   - krok 2: „Kto wchodzi za #11 Alicja L. (Przyjmujący 2)?”, chipy osób z ławki (spoza składu meczu), posortowane według numeru, z pozycjami po przecinku, np. „#7 Iga S. · Przyjmujący, Libero”. Bez ławki: „Brak zawodników na ławce. Dodaj ich w zakładce Skład.” Przyciski tekstowe „Wstecz” i „Anuluj”.
+   Pusty set: „W tym secie nie ma jeszcze akcji.”
 
-8. Sekcja zwijana **„Następny set”**: „Zaczynamy w” (domyślnie bieżące ustawienie), „Pierwsza zagrywka” („Rywal”, „My”), przycisk „Zacznij set *n+1*”.
-
-9. Sekcja zwijana **„Inne akcje zawodnika”** (strona pamięta, czy jest otwarta):
-   - tytuł „Statystyki zawodników”,
-   - przy zagrywce wiersz „Zagrywa *#n Imię I.*” z chipami „Błąd”, „Pozytywna”, „As”,
-   - chipy wszystkich zawodników (z boiska z pomarańczową ramką i jako pierwsi, potem pozostali). Ponowne kliknięcie odznacza zawodnika,
-   - gdy w składzie brakuje ról: „Przypisz zawodników do ról w zakładce Skład, żeby strona wiedziała, kto jest na boisku (obwódka) i kto zagrywa.”,
-   - po wybraniu zawodnika wiersze z chipami:
-     - „Przyjęcie”: Błąd, Pozytywne, Idealne,
-     - „Atak”: +1, 0, −1,
-     - „Blok”: Punktowy,
-     - „Zagrywka”: Błąd, Pozytywna, As.
-
-     Libero (rola L albo osoba, która ma wśród pozycji Libero) ma tylko „Przyjęcie”.
-   - bez wybranego zawodnika: „Wybierz zawodnika, potem jego akcję.”,
-   - bez zawodników w składzie: „Dodaj zawodników w zakładce Skład, żeby zapisywać ich akcje.”
-
-10. **Dziennik** (14 px, `--mut`, najnowsze na górze, 8 wpisów z bieżącego seta):
-    - punkt: „R6 · przyjęcie + · punkt · Atak” albo „R1 · zagrywka · strata · Błąd zagrywki”,
-    - akcja zawodnika: „#5 Katarzyna Zielińska · Atak +1”,
-    - zmiana: „**Zmiana:** #7 Iga Szymańska za #11 Alicja Lewandowska (Przyjmujący 2)”.
-
-### 5.3 Zasady zapisu meczu
+### 5.4 Zasady zapisu meczu
 
 - **Obroty:**
   - wygrana akcja przy przyjęciu oznacza obrót (R1 → R6 → R5 → R4 → R3 → R2 → R1) i przejście na zagrywkę,
@@ -555,7 +629,7 @@ Nagłówek zakładki: tytuł „Mecze”, a z prawej przycisk **+** (`#plusm`, e
   - przegrana: przechodzimy na przyjęcie bez obrotu.
 
   Stan zawsze jest liczony od nowa z listy akcji seta, zaczynając od `r0` i `s0`.
-- **Wynik seta** to liczba punktów `ra` z `w: 1` (nasze) i `w: 0` (rywala). Set jest wygrany, gdy mamy więcej punktów. Strona nie kończy seta sama: nowy set zaczyna się z sekcji „Następny set”. Wynik meczu w setach liczy wszystkie sety (remis w secie nie liczy się nikomu).
+- **Wynik seta** to liczba punktów `ra` z `w: 1` (nasze) i `w: 0` (rywala). Set jest wygrany, gdy mamy więcej punktów. Strona nie kończy seta sama: nowy set zaczyna „Następny set”. Wynik meczu w setach liczy wszystkie sety (remis w secie nie liczy się nikomu); w trwającym meczu liczą się tylko sety przed bieżącym.
 - **Akcje, które same dopisują punkt:**
 
   | Akcja | Punkt | Powód |
@@ -566,80 +640,95 @@ Nagłówek zakładki: tytuł „Mecze”, a z prawej przycisk **+** (`#plusm`, e
   | Atak +1 | nasz | „Atak” |
   | Atak −1 | rywala | „Błąd ataku” albo „Zablokowani” (zależnie od przycisku) |
   | Blok punktowy | nasz | „Blok” |
+
+  **Bez punktu:** „Atak w grze (0)” (atak 0), **obrona** (`k: 'def'`, `v: 'pkt'`), pozytywne i idealne przyjęcie, pozytywna zagrywka.
 - **Jakość przyjęcia akcji** ustawia się z przyjęcia zawodnika: Idealne → `#`, Pozytywne → `+`, Błąd → `-`.
-- **Cofanie** usuwa ostatni wpis seta. Punkt i akcja zawodnika, które powstały jednym kliknięciem, mają wspólny numer `n` i cofają się razem. Cofnięcie zmiany zawodnika przywraca poprzednią osobę i pokazuje „Cofnięto zmianę”.
-- **Zmiany zawodników** dotyczą tylko tego meczu (pole `lu`). Ustawienie wyjściowe w Składzie i zakładka Ustawienia ich nie widzą.
-- **Zakończenie meczu** zapisuje `done: true`, czyści aktywny mecz na urządzeniu i otwiera Statystyki z tym meczem.
+- **Cofanie** usuwa ostatni wpis seta (także obronę). Punkt i akcja zawodnika, które powstały jednym kliknięciem, mają wspólny numer `n` i cofają się razem. Cofnięcie zmiany zawodnika przywraca poprzednią osobę i pokazuje „Cofnięto zmianę”.
+- **Zmiany zawodników** dotyczą tylko tego meczu (pole `lu`). Ustawienie wyjściowe w Składzie i Boisko ich nie widzą.
+- **Zakończenie meczu** zapisuje `done: true`, czyści aktywny mecz na urządzeniu i otwiera szczegóły tego meczu (`#mecz/<id>`).
+- **Wpisy spoza obecnych przycisków** (np. atak −1 albo zagrywka bez punktu, powód punktu wybrany osobno, akcje usuniętego zawodnika) zostają w danych i liczą się w statystykach jak każde inne.
+
+**W trybie Supabase** mecze zapisują i usuwają trener oraz statystyk. Zawodnik nie widzi „Nowy mecz”, „Kontynuuj” ani „Usuń mecz”; przy trwającym meczu ma „Podgląd”.
 
 ---
 
 ## 6. Zakładka „Statystyki” (`#statystyki`)
 
-Od góry:
+### 6.1 Wybór zawodnika i meczu
 
-1. **Tytuł** (`h2`, 14 px odstępu pod spodem):
-   - „Najsłabsze ustawienie: R*a* (±x), najlepsze: R*b* (±y)”,
-   - gdy oba są tym samym ustawieniem: „Bilans ustawień: R*a* (±x)”.
+Pod tytułem „Statystyki” (na komputerze obok niego) są dwie własne listy wyboru: przyciski 52 px (zaokrąglenie 12) z małym podpisem „Zawodnik” / „Mecz” i wybraną wartością.
 
-   Bilans ustawienia = punkty zdobyte − punkty stracone w nim (według pola `r` punktu). Najsłabsze = najniższy bilans, najlepsze = najwyższy; przy remisie wygrywa ustawienie wcześniejsze w kolejności R1, R6, R5, R4, R3, R2. Liczone są tylko ustawienia z co najmniej jedną akcją.
+- **„Zawodnik”**: „Wszyscy zawodnicy”, potem zawodnicy według numeru w skrócie („#5 Kasia Z.”), a na końcu „Usunięty zawodnik”, jeśli w meczach są akcje usuniętych osób.
+- **„Mecz”**: „Wszystkie mecze”, potem mecze od najnowszego jako „vs SP 45 · 12 gru”.
+- Domyślnie wszyscy i wszystkie. Wybór trwa do odświeżenia strony.
+- Lista otwiera się jako karta pod przyciskami (cień, zaokrąglenie 12, opcje 44 px, wybrana opcja pogrubiona na tle `--sel`). Esc albo kliknięcie obok ją zamyka. Strzałki góra/dół, Home i End przesuwają fokus po opcjach, Enter albo Spacja wybiera. Strzałka w dół na zamkniętym przycisku otwiera listę.
+- Dostępność: przycisk ma `aria-haspopup="listbox"` i `aria-expanded`, lista `role="listbox"`, opcje `role="option"` z `aria-selected`.
+- Mecz albo zawodnik, którego już nie ma, wraca do „Wszystkie” / „Wszyscy”.
 
-**Definicje:** akcja przy przyjęciu = punkt z `s: 0`, przy zagrywce = `s: 1`. Side-out = wygrane akcje przy przyjęciu / wszystkie akcje przy przyjęciu. Break = wygrane przy zagrywce / wszystkie przy zagrywce. Procenty zaokrąglone do całości. Liczba dodatnia ma „+”, ujemna znak minus „−”, a zero jest bez znaku.
-2. **„Zakres”**: lista „Wszystkie mecze” oraz każdy mecz jako „Rywal · RRRR-MM-DD” (maks. 360 px).
-3. **Trzy kafelki w jednym rzędzie** (`--card`):
+**Definicje:**
+- Statystyki drużyny (side-out, break, bilanse ustawień, „Skąd punkty”, „Przyjęcie a punkt”) liczy się z punktów `ra[]`. Akcja przy przyjęciu = punkt z `s: 0`, przy zagrywce = `s: 1`. Side-out = wygrane przy przyjęciu / wszystkie przy przyjęciu. Break = wygrane przy zagrywce / wszystkie przy zagrywce. Bilans ustawienia = punkty zdobyte − stracone w nim (według pola `r`).
+- „Elementy gry” i kafelki z akcjami zawodników liczy się z `ps[]`.
+- **Punkty zawodnika** = ataki +1 + asy + bloki punktowe.
+- Skuteczność ataku = ataki +1 / wszystkie ataki. Przyjęcie „dobre” = (pozytywne + idealne) / wszystkie przyjęcia. Zagrywka „% pozyt.” = (pozytywne + asy) / wszystkie zagrywki.
+- Procenty zaokrąglone do całości; bez prób „–”. Liczba dodatnia ma „+”, ujemna znak minus „−”, zero jest bez znaku.
 
-   | Kafelek | Liczba | Podpis |
-   |---|---|---|
-   | „Side-out” | wygrane przy przyjęciu / wszystkie przy przyjęciu, w % | „12/31 przy przyjęciu” |
-   | „Break” | wygrane przy zagrywce / wszystkie przy zagrywce, w % | „13/25 przy zagrywce” |
-   | „Akcje” | liczba akcji | „1 mecz” albo „N mecze/ów” |
+### 6.2 Widok „Wszyscy zawodnicy”
 
-   Liczby 40 px, na telefonie 24–32 px.
-4. **„Statystyki zawodników”** (gdy są akcje zawodników):
-   - **Tabela** na szerokościach powyżej 700 px.
-     - Nagłówek grup: Blok | Atak | Zagrywka | Przyjęcie.
-     - Kolumny:
-       - „Zawodnik”,
-       - „pkt”,
-       - „+1”, „0”, „−1”, „skut.”,
-       - „błąd”, „poz.”, „as”,
-       - „błąd”, „poz.”, „ideal.”, „dobre”.
-     - Liczby są do prawej, wartości większe od zera pogrubione, a zera szare.
-     - „skut.” = +1 / wszystkie ataki, „dobre” = (pozytywne + idealne) / wszystkie przyjęcia, w %. Bez prób: „–”.
-     - Kolejność według numeru, a usunięci zawodnicy („Usunięty zawodnik”) są na końcu.
-   - **Karty** na telefonie (≤ 700 px). Każda karta ma nagłówek „#n Imię Nazwisko” i cztery wiersze:
-     - „Atak” (z dopiskiem „skut. X%”): „+1 a · 0 b · −1 c”,
-     - „Przyjęcie” (z dopiskiem „dobre X%”): „błąd · poz. · ideal.”,
-     - „Zagrywka”: „błąd · poz. · as”,
-     - „Blok”: „pkt”.
-5. **„Każde ustawienie”**: sześć wierszy w kolejności R1, R6, R5, R4, R3, R2. Wiersz:
-   - „R*n*” (28 px),
-   - dwa paski: „Side-out” (niebieski `--blue`) i „Break” (pomarańczowy `--court`), z „X% (a/b)” po prawej,
-   - bilans (26 px): zielony, gdy dodatni, czerwony, gdy ujemny.
-6. **„Przyjęcie a punkt”**: dla każdej jakości przyjęcia (`q`) odsetek wygranych akcji przy przyjęciu z tą jakością. Paski „- Błąd”, „+ Pozytywne” i „# Idealne” z „X% (a/b)” (a = wygrane, b = wszystkie z tą jakością) albo „brak”. Szary pasek „Brak informacji” jest tylko wtedy, gdy są akcje przy przyjęciu bez oceny. Stare oceny `!` liczą się jako błąd.
-7. **„Skąd nasze punkty”** (paski niebieskie) i **„Skąd punkty rywala”** (pomarańczowe): powody od najczęstszego, z liczbą. „Brak informacji” (szary pasek, punkty bez powodu) jest zawsze na końcu i tylko wtedy, gdy jest większy od zera. Najdłuższy pasek ma 100% szerokości. Gdy w zakresie nie ma punktów danej strony: „Brak punktów w tym zakresie.”
+Od góry (na komputerze w dwóch kolumnach: [mecz | podsumowanie], [ustawienia | trzy kafelki], „Elementy gry” na całą szerokość, [„Każde ustawienie” | powody i „Przyjęcie a punkt”], „Zawodnicy” na całą szerokość):
 
-Bez żadnych akcji: tytuł „Statystyki”, pole „Zakres”, ewentualnie tabela zawodników, a pod nimi „Brak danych. Nagrajcie mecz albo sparing w zakładce Mecze, a tu zobaczycie, w którym ustawieniu tracicie najwięcej punktów.” („Mecze” to link).
+1. **Mecz:**
+   - jeden mecz: karta wyniku: „2 : 1” (Barlow Condensed 34 px), obok „Wygrana” (zielone), „Przegrana” (czerwone) albo „Remis” (szare), z prawej „vs *Rywal* · *data*”, pod spodem kafelki setów („Set *n*”, wynik 24 px) na tle zielonym przy wygranym secie i czerwonym przy przegranym,
+   - wszystkie mecze: etykieta „ZAKOŃCZONE MECZE” i karta z zakończonymi meczami (pole wyniku, rywal, „data · wyniki setów”, „›”). Kliknięcie meczu wybiera go w liście „Mecz”.
+2. **„PODSUMOWANIE MECZU”** (jeden mecz) albo „PODSUMOWANIE”: cztery kafelki w rzędzie: „Ataki” (ataki +1), „Asy”, „Bloki” (punktowe), „Obrony”.
+3. **Granatowa karta ustawień:** dwie połowy „NAJSŁABSZE” R*n* i „NAJLEPSZE” R*n* z bilansem (Barlow Condensed; ujemny `#ff9a85`, dodatni `#7fe0a8`). Najsłabsze = najniższy bilans, najlepsze = najwyższy; przy remisie wygrywa ustawienie wcześniejsze w kolejności R1, R6, R5, R4, R3, R2. Liczą się tylko ustawienia z co najmniej jednym punktem. Gdy to samo ustawienie jest najsłabsze i najlepsze, karta ma jedną połowę „BILANS”. Bez punktów karty nie ma.
+4. **Trzy kafelki:** „Side-out” (%, `--blue-t`, podpis „*a*/*b* przyjęć”), „Break” (%, `--peach-ink`, „*a*/*b* zagrywek”), „Akcje” (liczba punktów, „1 mecz” albo „N mecze/ów” z danymi).
+5. **„Elementy gry”**: osobne tabele, każda pod nagłówkiem `h4`, z jednym wierszem liczb (Barlow Condensed 24 px, wyśrodkowane; liczby błędów większe od zera na czerwono):
+
+   | Tabela | Kolumny |
+   |---|---|
+   | „Atak” | Błąd · W grze · Punkt · Skut. (niebieska) |
+   | „Przyjęcie” | Błąd · Pozytywne · Idealne · Dobre (zielona) |
+   | „Zagrywka” | Błąd · Pozytywna · As · % pozyt. (`--peach-ink`) |
+   | „Blok” | Punktowy |
+   | „Obrona” | Obrony |
+
+   Na telefonie Atak, Przyjęcie i Zagrywka mają pełną szerokość, a Blok i Obrona stoją obok siebie. Na komputerze wszystkie w trzech kolumnach.
+6. **„Każde ustawienie”**: tabela „Ustawienie” / „Side-out” / „Break” / „Bilans”, wiersze R1, R6, R5, R4, R3, R2. Procent z małym szarym „(*a*/*b*)”, bilans zielony, gdy dodatni, czerwony, gdy ujemny.
+7. **„Skąd nasze punkty”** i **„Skąd punkty rywala”**: tabele „Powód” / „Punkty”, od najczęstszego; „Brak informacji” (punkty bez powodu, szary) na końcu i tylko wtedy, gdy jest większy od zera. Bez punktów danej strony: „Brak punktów.”
+8. **„Przyjęcie a punkt”**: tabela „Przyjęcie” / „Wygrane” („*a*/*b*”) / „%” dla „Błąd”, „Pozytywne” i „Idealne”, a gdy są akcje przy przyjęciu bez oceny, także „Brak informacji”. Stare oceny `!` liczą się jako błąd.
+9. **„Zawodnicy”** (tabela zwarta, 13 px): „Zawodnik” / „Pkt” / „Atak” (skuteczność) / „Przyj.” (dobre %) / „Asy” / „Blok” / „Obr.”. Na komputerze dochodzą kolumny „Pozycja”, „Atak +1” i „Zagr. % pozyt.”, a nagłówki są pełne: „Atak skut.”, „Przyj. dobre”, „Obrony”. Nazwa zawodnika to niebieski przycisk, który wybiera go w liście „Zawodnik”. Kolejność według numeru, „Usunięty zawodnik” na końcu. W stopce tabeli pogrubiony wiersz „Razem”. Pod tabelą szary podpis: „Atak i przyjęcie w % skuteczności, blok i obrona: liczba. Kliknij zawodnika, żeby zobaczyć szczegóły.” Tabeli nie ma, gdy nie ma akcji zawodników.
+
+Bez żadnych danych w zakresie: pod meczem (albo listą meczów) „Brak danych. Nagrajcie mecz albo sparing w zakładce Mecze, a tu zobaczycie, w którym ustawieniu tracicie najwięcej punktów.” („Mecze” to link).
+
+### 6.3 Widok jednego zawodnika
+
+1. Przy wybranym meczu: pasek wyniku (pole wyniku w setach, „vs *Rywal* · *data*”, wyniki setów).
+2. Trzy kafelki: „Punkty” (podpis „N mecze/ów”, w których zawodnik ma akcje, albo „vs *Rywal*”), „Atak” (skuteczność, `--blue-t`, „*a*/*b* skut.”), „Przyjęcie” (dobre %, zielone, „*a*/*b* dobre”).
+3. „Elementy gry” tego zawodnika (jak w 6.2).
+4. Przy wszystkich meczach: karta „W meczach” z wierszem na każdy mecz, w którym zawodnik ma akcje: „vs *Rywal* · *data*” i pogrubione „*n* pkt”. Kliknięcie wybiera mecz.
+
+Bez akcji zawodnika: „Brak akcji tego zawodnika w tym zakresie. Nagrajcie mecz albo sparing w zakładce Mecze, …” („Mecze” to link).
 
 ---
 
-## 7. Zakładka „Highlights” (`#highlights`)
+## 7. Zakładka „Filmy” (`#highlights`)
 
-Miejsce na filmy z meczów. Każdy zawodnik może dodać film: wgrać plik albo wkleić link.
+Miejsce na filmy z meczów. Każdy zawodnik może dodać film: wgrać plik albo wkleić link. Każdy może komentować każdy film, a komentarze trenera są przypięte na górze (punkt 7.4).
 
-Nagłówek zakładki: „Highlights” oraz przycisk + (`#plush`, etykieta i podpowiedź „Dodaj film”; po otwarciu formularza obraca się w ×, etykieta „Zamknij dodawanie filmu”). W trakcie wysyłania pliku + nie reaguje.
+Nagłówek ekranu: „Filmy” oraz przycisk główny „Dodaj film” z ikoną + (`#plush`, `aria-expanded`). Formularz otwiera się w karcie pod nagłówkiem. W trakcie wysyłania pliku przycisk jest wyłączony.
 
 ### 7.1 Formularz dodawania (`#hf`)
 
 Kafelek formularza (`.form`), od góry:
 
-1. **Przełącznik rodzaju** (dwa przyciski, wciśnięty ma ciemne tło): „Plik wideo” (domyślnie) i „Link”.
+1. **Przełącznik rodzaju** (segmentowy): „Plik wideo” (domyślnie) i „Link”.
 2. **Tryb „Plik wideo”:** przycisk „Wybierz film” (otwiera wybór pliku, tylko pliki wideo; na telefonie także aparat i galerię), a obok szary napis „Nie wybrano pliku”. Po wyborze napis zmienia się na „*nazwa pliku* · *rozmiar* MB” (rozmiar z przecinkiem, np. „12,4 MB”). Gdy plik przekracza limit, dopisek „(za duży, limit 32 MB)” (w trybie Supabase „limit 50 MB”).
 3. **Tryb „Link”:** pole „Link do filmu” (wymagane, podpowiedź „https://youtu.be/…”). Pole pliku jest wtedy ukryte.
 4. Pole „Tytuł” (maks. 80 znaków, podpowiedź „np. As w 3. secie”). Puste pole: tytułem zostaje nazwa pliku bez rozszerzenia, a przy linku „Film”.
-5. Lista „Zawodnik”: „Cała drużyna” oraz wszyscy zawodnicy w skrócie „#7 Iga S.”, po numerach. Domyślnie wybrana jest osoba z pola „Jestem” (w trybie Supabase zalogowany zawodnik), jeśli to zawodnik.
+5. Lista „Zawodnik”: „Cała drużyna” oraz wszyscy zawodnicy w skrócie „#7 Iga S.”, po numerach. Domyślnie wybrana jest osoba z wyboru „Jestem” (w trybie Supabase zalogowany zawodnik), jeśli to zawodnik.
 6. Lista „Akcja”: „Atak”, „Blok”, „Zagrywka”, „Przyjęcie”, „Obrona”, „Rozegranie”, „Cała akcja”, „Inne”.
 7. Lista „Mecz”: „Bez meczu” oraz wszystkie mecze jako „vs *rywal* · *dzień* *miesiąc*” (np. „vs SP 45 · 12 gru”). Trwający mecz jest na górze i domyślnie wybrany, potem mecze od najnowszego.
-8. Przycisk „Wgraj film” (w trybie linku „Dodaj link”). W trakcie wysyłania jest wyszarzony z napisem „Wysyłanie filmu…”. Obok tekstowy „Anuluj”.
+8. Przycisk „Wgraj film” (w trybie linku „Dodaj link”). W trakcie wysyłania jest wyszarzony z napisem „Wysyłanie filmu…”. Obok szary tekstowy „Anuluj”.
 9. Szara notka pod spodem, zależna od trybu:
    - plik, wspólna baza: „Film zobaczy cała drużyna. Limit: 32 MB na film (ok. 20–40 s z telefonu). Dłuższy film dodaj jako link.”,
    - plik, tryb Supabase: „Film zobaczy cała drużyna. Limit: 50 MB na film (ok. 30–60 s z telefonu). Dłuższy film dodaj jako link.”,
@@ -654,34 +743,52 @@ Po udanym dodaniu formularz się zamyka, filtr wraca do „Wszystkie”, a nowy 
 
 ### 7.2 Filtr
 
-Gdy filmy dotyczą co najmniej dwóch różnych osób (lub osoby i całej drużyny), nad listą jest rząd przycisków-pigułek: „Wszystkie *N*”, potem każdy zawodnik z filmami („#5 Katarzyna Z. *N*”) i na końcu „Cała drużyna *N*”. Liczba jest szara. Wybrana pigułka ma ciemne tło; ponowne kliknięcie wraca do „Wszystkie”.
+Gdy filmy dotyczą co najmniej dwóch różnych osób (lub osoby i całej drużyny), nad listą jest jeden przewijany wiersz pigułek: „Wszystkie *N*”, potem każdy zawodnik z filmami („#5 Katarzyna Z. *N*”) i na końcu „Cała drużyna *N*”. Liczba jest szara. Wybrana pigułka jest granatowa; ponowne kliknięcie wraca do „Wszystkie”.
+
+**Filtr meczu:** po wejściu przez „Filmy z meczu” w szczegółach meczu (punkt 5.2) na początku wiersza jest pigułka „vs *Rywal* ×” (ramka `--navy`, etykieta „Filtr meczu vs *Rywal*, usuń filtr”), a lista pokazuje tylko filmy tego meczu. Kliknięcie pigułki usuwa filtr. Filtr meczu trwa tylko do wyjścia z ekranu Filmy.
 
 ### 7.3 Karta filmu (`.hcard`)
 
-Siatka kart po min. 300 px (na telefonie jedna kolumna), od najnowszego. Karta to kafelek `--card` z zaokrągleniem 14 px:
+Jedna kolumna kart (na komputerze dwie), od najnowszego. Karta to karta `--card` z zaokrągleniem 16 px:
 
 - **Okno filmu** w proporcji 16:9, ciemne tło `#0b1626`:
-  - wgrany plik: odtwarzacz z kontrolkami przeglądarki (start, pasek czasu, głośność, pełny ekran), film cały widoczny bez przycinania (czarne pasy przy innych proporcjach),
-  - link: granatowy gradient z białym kółkiem z trójkątem „play”, napis „Otwórz film” i szara nazwa strony (np. „youtu.be”, „drive.google.com”). Całe okno jest linkiem otwieranym w nowej karcie,
+  - wgrany plik: odtwarzacz z kontrolkami przeglądarki (start, pasek czasu, głośność, pełny ekran), film cały widoczny bez przycinania (czarne pasy przy innych proporcjach). Zanim film ruszy, na oknie leży duże białe kółko 58 px z trójkątem (przycisk „Odtwórz film: *tytuł*”); kliknięcie uruchamia film, a kółko znika,
+  - link: granatowy gradient z białym kółkiem 58 px z trójkątem „play”, napis „Otwórz film” i szara nazwa strony (np. „youtu.be”, „drive.google.com”). Całe okno jest linkiem otwieranym w nowej karcie,
   - plik zapisany na innym urządzeniu: napis „Ten film jest zapisany tylko na urządzeniu, z którego go wgrano.”
   - plik w trybie Supabase: odtwarzacz z podpisanym adresem ważnym 1 godzinę (`createSignedUrl`), odnawianym przed wygaśnięciem; gdy adresu nie da się pobrać: „Nie udało się wczytać filmu. Odśwież stronę.”
 - **Pod oknem**:
-  - pomarańczowa pigułka z akcją (np. „Zagrywka”) i obok szary mecz („vs SP 45 · 12 gru”), jeśli wybrany,
-  - tytuł (`h3`, 24 px, długi tytuł łamie się w kilku wierszach),
-  - pogrubiony zawodnik („#5 Katarzyna Z.” albo „Cała drużyna”); przy pliku tylko z urządzenia szary dopisek „· tylko na tym urządzeniu”,
-  - na dole szary wiersz „Dodał(a): *osoba* · *dzień* *miesiąc*” i po prawej tekstowy „Usuń”.
-- **„Usuń”** widzi tylko osoba, która dodała film, oraz „Trener” (w polu „Jestem”, w trybie Supabase zalogowany trener). Pierwsze kliknięcie zmienia napis na „Na pewno?” na 3 s, drugie usuwa film razem z plikiem.
+  - pigułka z akcją (np. „Zagrywka”; tło `--peach`, tekst `--pill-ink`, 700) i obok szary mecz („vs SP 45 · 12 gru”), jeśli wybrany,
+  - tytuł (`h3`, Barlow Condensed 22 px, długi tytuł łamie się w kilku wierszach),
+  - szary wiersz „**#5 Katarzyna Z.** · dodał(a) *osoba*, *dzień* *miesiąc*” (zawodnik pogrubiony w kolorze tekstu; zamiast niego „Cała drużyna”), przy pliku tylko z urządzenia z dopiskiem „ · tylko na tym urządzeniu”; po prawej czerwony tekstowy „Usuń”,
+  - na dole karty sekcja komentarzy (punkt 7.4).
+- **„Usuń”** widzi tylko osoba, która dodała film, oraz „Trener” (wybrany w „Jestem”, w trybie Supabase zalogowany trener). Pierwsze kliknięcie zmienia napis na „Na pewno?” na 3 s, drugie usuwa film razem z plikiem i wszystkimi komentarzami do niego.
 - Grający film nie zatrzymuje się, gdy ktoś inny doda albo usunie inny film: odświeżają się tylko zmienione karty.
 
-Bez filmów: „Kliknij **+** w prawym górnym rogu, żeby wgrać pierwszy film z meczu: as, blok, najlepsza akcja.”
+Bez filmów: „Kliknij **Dodaj film**, żeby wgrać pierwszy film z meczu: as, blok, najlepsza akcja.”
+
+### 7.4 Komentarze pod filmem (`.hcom`)
+
+Sekcja pod wierszem „… · dodał(a) …”, oddzielona cienką linią (`--line`). Od góry:
+
+1. **Nagłówek** „Komentarze *N*” (14 px, 700; N to liczba wszystkich komentarzy filmu, szara). Gdy komentarzy nie ma, nagłówka nie ma, jest tylko pole do pisania.
+2. **Komentarze trenera** (autor `trener`), przypięte: zawsze pierwsze, od najnowszego. Tło `--pin`, zaokrąglenie 12, padding 10×12. Nad tekstem pinezka (SVG, kreska `--peach-ink`), pogrubione „Trener” i szare „· przypięte · *dzień* *miesiąc*”. Komentarzy trenera nigdy nie zwija.
+3. **Komentarze pozostałych**, od najstarszego, bez tła. Nad tekstem pogrubiony autor w skrócie („#7 Iga S.”) i szare „· *dzień* *miesiąc*”. Gdy autora nie ma już w składzie: „Były zawodnik”.
+4. **Zwijanie:** gdy komentarzy pozostałych osób jest więcej niż 3, widać 3 najnowsze z nich (nadal od najstarszego), a nad nimi tekstowy przycisk „Pokaż wszystkie (*N*)” (N to liczba komentarzy pozostałych osób). Po kliknięciu widać wszystkie, a przycisk zmienia się w „Zwiń”. Stan zwinięcia jest tylko w pamięci strony; po odświeżeniu listy są zwinięte.
+5. **„Usuń” przy komentarzu:** mały tekstowy czerwony „Usuń” po prawej, w wierszu autora. Widzi go autor komentarza i trener. Pierwsze kliknięcie zmienia napis na „Na pewno?” na 3 s, drugie usuwa komentarz (bez komunikatu).
+6. **Pole do pisania** na dole sekcji: jednowierszowe pole 44 px na tle `--soft` (maks. 300 znaków, podpowiedź „Napisz komentarz…”, etykieta dla czytników „Komentarz do filmu *tytuł*”) i obok granatowy przycisk „Wyślij”. „Wyślij” jest wyłączony i wyszarzony (`--dis`), gdy pole jest puste (same spacje też). Enter wysyła. W trakcie wysyłania przycisk jest wyłączony. Po udanym wysłaniu pole się czyści, a kursor zostaje w polu (bez komunikatu). Gdy nikt nie jest wybrany w „Jestem”, zamiast pola jest szary napis „Wybierz, kim jesteś, w zakładce Więcej, żeby komentować.” („Więcej” to link).
+7. **Treść:** przycięta z obu stron, 1–300 znaków. Na stronę trafia przez `esc()`, z zachowaniem podziału na wiersze; długie słowa i linki łamią się w obrębie karty (także przy 360 px). Autor to osoba z wyboru „Jestem” (w trybie Supabase zalogowana osoba; trener jako `trener`).
+
+**Odświeżanie:** sekcja komentarzy odświeża się osobno, bez tworzenia karty i odtwarzacza od nowa, więc grający film nie zatrzymuje się ani nie przeładowuje, gdy ktoś doda albo usunie komentarz. Wpisywany tekst i kursor w polu komentarza zostają na miejscu, gdy w tym czasie przyjdzie nowy komentarz (także od innej osoby); lista komentarzy odświeża się wtedy od razu.
 
 ---
 
 ## 8. Zakładka „Kalendarz” (`#kalendarz`)
 
-Nagłówek zakładki: „Kalendarz i obecność” oraz przycisk + (`#plusc`, etykieta i podpowiedź „Dodaj wydarzenie”).
+Nad nagłówkiem wiersz „‹ Więcej” (punkt 3.5). Nagłówek ekranu: „Kalendarz i obecność” oraz przycisk główny „Dodaj wydarzenie” z ikoną + (`#plusc`).
 
-**Formularz** (po kliknięciu +, kursor od razu w polu „Nazwa”):
+Na komputerze z prawej stoi kolumna (maks. 320 px) z **najbliższym meczem**: granatowa karta „NAJBLIŻSZY MECZ” (najbliższe nadchodzące wydarzenie rodzaju Mecz albo WOMY, a bez nich najbliższe wydarzenie z etykietą „NAJBLIŻEJ”) z nazwą, „*dzień* *miesiąc* · *godzina* · *miejsce*” i żółtym „Za 5 dni”, a pod nią karta „Obecność”: trzy liczby (zielona „będzie”, czerwona „nie będzie”, „bez odpowiedzi”) i listy imion „**Będą:**”, „**Nie będzie:**”, „**Bez odpowiedzi:**” (pusta: „—”).
+
+**Formularz** (karta pod nagłówkiem, kursor od razu w polu „Nazwa”):
 
 | Pole | Typ | Szczegóły |
 |---|---|---|
@@ -692,30 +799,30 @@ Nagłówek zakładki: „Kalendarz i obecność” oraz przycisk + (`#plusc`, et
 | „Miejsce” | tekst | podpowiedź „hala, adres” |
 | „Uwagi” | tekst | podpowiedź „zbiórka 30 min wcześniej” |
 
-Przyciski: „Dodaj” oraz tekstowy „Anuluj”.
+Przyciski: główny „Dodaj” oraz szary tekstowy „Anuluj”.
 
-**Wydarzenie** (wiersz listy, siatka: data 86 px | treść | „Usuń”):
-- **data:** dzień miesiąca (44 px, Barlow Condensed), pod nim „gru · pt” (skrót miesiąca i dnia tygodnia, 14 px, `--mut`), pod nim godzina (600, `--ink`),
-- **plakietka rodzaju:** „Trening” i „Inne” na tle `--card`, „Mecz” na tle `--court` z białym tekstem, „WOMY” na tle `--ball` z ciemnym tekstem,
+**Wydarzenie** (karta, siatka: data 58 px | treść; na komputerze data 86 px | treść | „Usuń”):
+- **data:** dzień miesiąca (40 px, komputer 44 px, Barlow Condensed), pod nim „gru · pt” (skrót miesiąca i dnia tygodnia, 14 px, `--mut`), pod nim godzina (600, `--ink`),
+- **plakietka rodzaju:** „Trening” i „Inne” na tle `--sel`, „Mecz” na tle `--court` z ciemnym tekstem, „WOMY” na tle `--ball` z ciemnym tekstem,
 - **nazwa** (`h3`), miejsce (`--mut`), uwagi,
-- **obecność:** chipy „Będę” (wybrany: ciemny) i „Nie będę” (wybrany: czerwony). Widać je tylko wtedy, gdy w „Jestem” wybrano zawodnika, a nie „Trener”. Bez wyboru kliknięcie pokazuje „Najpierw wybierz u góry, kim jesteś.” W trybie Supabase chipy dotyczą zalogowanego zawodnika i nie widzi ich trener,
+- **obecność:** chipy „Będę” (wybrany: granatowy) i „Nie będę” (wybrany: czerwony). Nie widzi ich „Trener”. Bez wyboru w „Jestem” kliknięcie pokazuje „Najpierw wybierz w zakładce Więcej, kim jesteś.” W trybie Supabase chipy dotyczą zalogowanego zawodnika i nie widzi ich trener,
 - **podsumowanie** (sekcja zwijana, 14 px): „Będzie N · Nie N · Bez odpowiedzi N”, a po rozwinięciu „Będą: imiona…” i „Nie będzie: imiona…” (albo „—”),
-- **„Usuń”** (tekstowy, z potwierdzeniem): na komputerze z prawej, na telefonie pod treścią, wyrównany do lewej.
+- **„Usuń”** (tekstowy, z potwierdzeniem): na telefonie czerwony pod treścią, wyrównany do lewej; na komputerze szary z prawej, czerwony po najechaniu.
 
-Kolejność: nadchodzące (dziś i później) według daty i godziny. Bez nich: „Brak nadchodzących wydarzeń. Kliknij **+** w prawym górnym rogu, żeby dodać trening albo mecz.” Minione są w sekcji zwijanej „Minione (N)”, od najnowszych.
+Kolejność: nadchodzące (dziś i później) według daty i godziny. Bez nich: „Brak nadchodzących wydarzeń. Kliknij **Dodaj wydarzenie**, żeby dodać trening albo mecz.” Minione są w zwijanej karcie „Minione (N)”, od najnowszych.
 
-W trybie Supabase zawodnik i statystyk nie widzą +, formularza ani „Usuń”, a pusta lista to „Brak nadchodzących wydarzeń.”
+W trybie Supabase zawodnik i statystyk nie widzą „Dodaj wydarzenie”, formularza ani „Usuń”, a pusta lista to „Brak nadchodzących wydarzeń.”
 
 ---
 
 ## 9. Zakładka „Rywale” (`#rywale`)
 
-Nagłówek zakładki: „Rywale” oraz przycisk + (`#plusr`, etykieta i podpowiedź „Dodaj rywala”).
+Nad nagłówkiem wiersz „‹ Więcej” (punkt 3.5). Nagłówek ekranu: „Rywale” oraz przycisk główny „Dodaj rywala” z ikoną + (`#plusr`).
 
-**Formularz:** pole „Nowa drużyna” (wymagane, podpowiedź „np. SP 45 Mokotów”), przyciski „Dodaj rywala” i tekstowy „Anuluj”.
+**Formularz** (karta): pole „Nowa drużyna” (wymagane, podpowiedź „np. SP 45 Mokotów”), przyciski „Dodaj rywala” i szary tekstowy „Anuluj”.
 
-**Karta rywala** (kafelek `--card`, siatka kart po min. 330 px, alfabetycznie):
-- nazwa (`h3`) i tekstowy „Usuń” (z potwierdzeniem),
+**Karta rywala** (karta, jedna kolumna; na komputerze trzy kolumny; alfabetycznie):
+- nazwa (`h3`, Barlow Condensed 24 px) i czerwony tekstowy „Usuń” (z potwierdzeniem),
 - cztery pola wielowierszowe:
   - „Zagrywka”,
   - „Przyjęcie i obrona”,
@@ -724,33 +831,33 @@ Nagłówek zakładki: „Rywale” oraz przycisk + (`#plusr`, etykieta i podpowi
 
   Zapis następuje po wyjściu z pola.
 
-Bez rywali: „Kliknij **+** w prawym górnym rogu, żeby dodać drużynę, z którą gracie na WOMY.”
+Bez rywali: „Kliknij **Dodaj rywala**, żeby dodać drużynę, z którą gracie na WOMY.”
 
-W trybie Supabase zawodnik i statystyk widzą karty tylko do odczytu: bez + i „Usuń”, a zamiast pól wielowierszowych szary podpis pola i pod nim tekst z zachowaniem nowych wierszy (puste pole: szare „—”). Bez rywali: „Trener nie dodał jeszcze rywali.”
+W trybie Supabase zawodnik i statystyk widzą karty tylko do odczytu: bez „Dodaj rywala” i „Usuń”, a zamiast pól wielowierszowych szary podpis pola i pod nim tekst z zachowaniem nowych wierszy (puste pole: szare „—”). Bez rywali: „Trener nie dodał jeszcze rywali.”
 
 ---
 
 ## 10. Zakładka „Skład” (`#sklad`)
 
-Tytuł „Skład i ustawienie wyjściowe”. Od góry:
+Nad tytułem wiersz „‹ Więcej” (punkt 3.5). Tytuł „Skład i ustawienie wyjściowe”. Od góry:
 
 1. **„Nazwa drużyny”**: pole tekstowe (maks. 420 px, podpowiedź „np. SP 12 Warszawa”). Zapis po wyjściu z pola; nazwa od razu pojawia się w nagłówku.
 
-2. Dwie kolumny (na wąskim ekranie jedna pod drugą):
+2. Dwie karty (na komputerze obok siebie, na telefonie jedna pod drugą):
 
    **„Ustawienie wyjściowe (R1)”** (pierwsza), a z prawej stonowany ołówek (etykieta „Edytuj ustawienie wyjściowe”, podpowiedź „Edytuj ustawienie wyjściowe”):
-   - **podgląd:** lista 7 ról („Rozgrywający”, „Przyjmujący 1”, „Środkowy 1”, „Atakujący”, „Przyjmujący 2”, „Środkowy 2”, „Libero”). Przy każdej pogrubione „#n Imię Nazwisko” albo szare „nie przypisano”. Kolumna roli ma 150 px, a przy ≤ 420 px rola jest nad osobą,
+   - **podgląd:** lista 7 ról („Rozgrywający”, „Przyjmujący 1”, „Środkowy 1”, „Atakujący”, „Przyjmujący 2”, „Środkowy 2”, „Libero”). Przy każdej pogrubione „#n Imię Nazwisko” albo szare „nie przypisano”. Kolumna roli ma 140 px, a przy ≤ 420 px rola jest nad osobą,
    - **edycja:** przy każdej roli lista wyboru. Najpierw „— rola —”, potem grupa z nazwą pasującej pozycji (np. „Środkowy”) z zawodnikami, którzy ją mają, a na końcu grupa „Pozostali” z resztą (gdy nikt nie pasuje, jedna grupa „Zawodnicy”). Każda osoba to „#n Imię Nazwisko · pozycje po przecinku”. Zmiana zapisuje się od razu. Ołówek zamienia się w zielony ptaszek (etykieta „Zatwierdź ustawienie wyjściowe”, podpowiedź „Zatwierdź zmiany”), który wraca do podglądu.
 
-   **„Zawodnicy (N)”** (druga), a z prawej **mniejszy przycisk +** (koło 44×44 px, pomarańczowe, biały „+” 28 px; etykieta „Dodaj zawodnika”, podpowiedź „Dodaj zawodnika”). Po otwarciu jest obrócony w „×” (etykieta „Zamknij dodawanie zawodnika”, podpowiedź „Zamknij”):
-   - **formularz dodawania** (pod nagłówkiem, gdy + jest otwarty): „Nr” (klawiatura numeryczna), „Imię i nazwisko” (wymagane), w osobnym wierszu „Pozycje” z sześcioma przełącznikami (domyślnie żaden) oraz przyciski „Dodaj zawodnika” i tekstowy „Zamknij”. Po dodaniu formularz **zostaje otwarty** i czyści pola, a kursor wraca do „Nr”, więc można od razu dodać kolejną osobę.
-   - **wiersz zawodnika (podgląd):** numer (22 px, `--court`, wyśrodkowany w kolumnie 48 px; „–”, gdy brak), obok pogrubione imię i nazwisko, a pod nimi pozycje oddzielone „ · ” (14 px, `--mut`). Z prawej **stonowany ołówek** 44×44 px z ikoną 18 px, krycie 0,5 (0,85 po najechaniu na wiersz, 1 na samym ołówku; etykieta „Edytuj: #n Imię Nazwisko”, podpowiedź „Edytuj zawodnika”). Kolejność według numeru, potem alfabetycznie.
+   **„Zawodnicy (N)”** (druga, liczba szara), a z prawej przycisk główny „Dodaj” z ikoną + (`#plusp`; czytniki ekranu słyszą „Dodaj zawodnika”, `aria-expanded`):
+   - **formularz dodawania** (pod nagłówkiem, na tle `--soft`, gdy „Dodaj” jest otwarty): „Nr” (klawiatura numeryczna), „Imię i nazwisko” (wymagane), w osobnym wierszu „Pozycje” z sześcioma przełącznikami (domyślnie żaden) oraz przyciski „Dodaj zawodnika” i szary tekstowy „Zamknij”. Po dodaniu formularz **zostaje otwarty** i czyści pola, a kursor wraca do „Nr”, więc można od razu dodać kolejną osobę.
+   - **wiersz zawodnika (podgląd):** numer (Barlow Condensed 24 px, `--peach-ink`, wyśrodkowany w kolumnie 44 px; „–”, gdy brak), obok imię i nazwisko (600), a pod nimi pozycje oddzielone „ · ” (13,5 px, `--mut`). Z prawej ołówek 44×44 px (etykieta „Edytuj: #n Imię Nazwisko”, podpowiedź „Edytuj zawodnika”). Kolejność według numeru, potem alfabetycznie.
    - **edycja jednego zawodnika** (po kliknięciu jego ołówka; naraz edytuje się tylko jeden wiersz, a kliknięcie ołówka innej osoby przełącza edycję na nią):
      - pierwszy rząd: pole numeru (72 px, na telefonie 64 px), pole imienia i nazwiska, tekstowy „Usuń” (z potwierdzeniem) i zielony **ptaszek** (etykieta „Zatwierdź zmiany: #n Imię Nazwisko”, podpowiedź „Zatwierdź zmiany”),
-     - drugi rząd: sześć przełączników pozycji: „Rozgrywający”, „Atakujący”, „Przyjmujący”, „Środkowy”, „Libero”, „Uniwersalny”. **Można zaznaczyć kilka naraz.** Przełącznik to zaokrąglony przycisk 36 px; zaznaczony ma tło `--ink` i tekst `--bg`. Kliknięcie zapisuje od razu,
+     - drugi rząd: sześć przełączników pozycji: „Rozgrywający”, „Atakujący”, „Przyjmujący”, „Środkowy”, „Libero”, „Uniwersalny”. **Można zaznaczyć kilka naraz.** Przełącznik to zaokrąglony przycisk 44 px; zaznaczony ma tło `--navy` i biały tekst. Kliknięcie zapisuje od razu,
      - na telefonie: numer, imię i nazwisko oraz ptaszek w pierwszym rzędzie, pozycje w drugim, „Usuń” w trzecim (do lewej),
-     - numer i nazwisko zapisują się po wyjściu z pola. Ptaszek zamyka edycję. Dopóki wiersz jest edytowany, widok się nie przerysowuje, więc żadne kliknięcie się nie gubi. Usunięcie osoby wybranej w „Jestem” czyści ten wybór.
-   - pusto: „Jeszcze nikogo. Kliknij **+** obok nagłówka, żeby dodać zawodników.”
+     - numer i nazwisko zapisują się po wyjściu z pola. Ptaszek zamyka edycję. Dopóki wiersz jest edytowany, widok się nie przerysowuje, więc żadne kliknięcie się nie gubi. Usunięcie osoby wybranej w „Jestem” czyści ten wybór. Edytowany wiersz ma tło `--soft`.
+   - pusto: „Jeszcze nikogo. Kliknij **Dodaj** obok nagłówka, żeby dodać zawodników.”
 
    Edycja i otwarty formularz nie są zapamiętywane, więc po odświeżeniu strona zawsze pokazuje podgląd.
 
@@ -761,9 +868,9 @@ Tytuł „Skład i ustawienie wyjściowe”. Od góry:
    - Każda zmiana ustawienia wyjściowego (ręczna albo automatyczna) kończy podgląd zmian na boisku na wszystkich urządzeniach (punkt 4.7).
    - Pojawia się komunikat „Dodano do pierwszego składu: #n Imię Nazwisko (Rola)”, a przy kilku osobach są one wymienione po przecinku.
 
-**W trybie Supabase:** pola „Nazwa drużyny” i sekcji kopii zapasowej nie ma w Składzie (są w Panelu trenera). Zawodnik i statystyk widzą skład tylko do odczytu: bez +, ołówków i edycji; pusta lista to „Trener nie dodał jeszcze zawodników.” Dodanie zawodnika przez trenera od razu zakłada mu konto z loginem (punkt 13.2).
+**W trybie Supabase:** pola „Nazwa drużyny” i sekcji kopii zapasowej nie ma w Składzie (są w Panelu trenera). Zawodnik i statystyk widzą skład tylko do odczytu: bez „Dodaj”, ołówków i edycji; pusta lista to „Trener nie dodał jeszcze zawodników.” Dodanie zawodnika przez trenera od razu zakłada mu konto z loginem (punkt 13.2).
 
-3. **„Kopia zapasowa i przenoszenie danych”** (linia nad sekcją):
+3. **„Kopia zapasowa i przenoszenie danych”** (osobna karta):
    - opis: „Pobierz plik z całą drużyną (skład, kalendarz, mecze, rywale, lista filmów bez samych nagrań) i wyślij go innym, np. na grupie. Po wczytaniu pliku ich strona będzie miała te same dane. Wpisy o tych samych nazwach zostaną nadpisane.”,
    - przyciski:
      - „Pobierz kopię (.json)”: plik `druzyna-RRRR-MM-DD.json`. Zależnie od miejsca otwarcia strony pojawia się okno zapisu pliku albo plik pobiera się od razu,
@@ -776,14 +883,15 @@ Tytuł „Skład i ustawienie wyjściowe”. Od góry:
 
 | Kiedy | Tekst |
 |---|---|
-| zapis zawodnika bez punktu | „*#n Imię Nazwisko*: *Rodzaj* *ocena*” (np. „#5 Katarzyna Zielińska: Atak 0”) |
+| zapis zawodnika bez punktu | „*#n Imię Nazwisko*: *Rodzaj* *ocena*” (np. „#5 Katarzyna Zielińska: Atak 0”, „#5 Katarzyna Zielińska: Obrona”) |
 | zapis punktu | „Punkt dla nas: *powód*” albo „Punkt dla rywala: *powód*” (bez powodu: samo „Punkt dla nas”) |
 | zmiana zawodnika | „Zmiana: #7 Iga S. za #11 Alicja L.” |
 | automatyczne uzupełnienie pierwszego składu | „Dodano do pierwszego składu: #5 Katarzyna Zielińska (Przyjmujący 1)” |
 | cofnięcie zmiany | „Cofnięto zmianę” |
 | przeciąganie przy zamkniętej kłódce | „Pozycje są zablokowane. Kliknij kłódkę, żeby je przesuwać.” |
 | trener zmienił pierwszy skład w trakcie podglądu zmian na boisku | „Trener zmienił pierwszy skład – podgląd wyczyszczony.” |
-| obecność bez wyboru osoby | „Najpierw wybierz u góry, kim jesteś.” |
+| obecność bez wyboru osoby | „Najpierw wybierz w zakładce Więcej, kim jesteś.” |
+| adres `#mecz/<id>` z meczem, którego nie ma | „Nie ma takiego meczu.” |
 | kopia zapisana | „Kopia zapisana.” |
 | zapis kopii odrzucony | „Anulowano zapis.” |
 | zapis kopii nieudany | „Nie udało się zapisać pliku. Użyj przycisku Kopiuj dane.” |
@@ -793,12 +901,14 @@ Tytuł „Skład i ustawienie wyjściowe”. Od góry:
 | zły plik | „To nie jest plik kopii tej strony.” / „Nie da się odczytać pliku.” / „Plik jest za duży.” |
 | brak uprawnień do zapisu | „Nie masz uprawnień do zapisu. Poproś właściciela strony o dostęp z edycją.” |
 | baza pełna | „Baza danych jest pełna. Usuńcie stare mecze lub wydarzenia.” |
-| film dodany | „Film dodany do Highlights.” / link: „Dodano link do Highlights.” |
+| film dodany | „Dodano film.” / link: „Dodano link do filmu.” |
 | film bez pliku lub zły plik | „Wybierz film z telefonu lub komputera.” / „To nie jest plik wideo.” |
 | film za duży | „Film ma *X* MB, a limit to 32 MB. Skróć go w telefonie albo dodaj jako link.” |
 | zły link | „Wklej link zaczynający się od https://” |
 | wysyłanie filmu nieudane | „Nie udało się wgrać filmu. Spróbuj ponownie.” / brak miejsca: „Brak miejsca na filmy. Usuńcie starsze nagrania.” |
 | usunięto film | „Usunięto film.” / błąd: „Nie udało się usunąć filmu. Może go usunąć tylko osoba, która go wgrała, albo właściciel strony.” |
+| dodanie komentarza nieudane | „Nie udało się dodać komentarza.” (wpisany tekst zostaje w polu; udane dodanie jest bez komunikatu) |
+| usunięcie komentarza nieudane | „Nie udało się usunąć komentarza. Może go usunąć tylko autor albo trener.” (udane usunięcie jest bez komunikatu) |
 | anulowanie meczu | „Mecz anulowany. Nic z niego nie zostało zapisane.” |
 | inny błąd zapisu | „Nie udało się zapisać. Spróbuj ponownie.” |
 | przeglądarka nie pozwala zapisać danych | „Przeglądarka nie pozwala zapisać danych na tym urządzeniu.” |
@@ -817,8 +927,8 @@ Tytuł „Skład i ustawienie wyjściowe”. Od góry:
 
 - **Ze wspólną bazą:** wszyscy z drużyny widzą te same dane i zmiany na żywo. Zapisywać mogą osoby z prawem edycji.
 - **Bez wspólnej bazy:** dane zapisują się w przeglądarce danego urządzenia. Inne karty tej samej przeglądarki widzą zmiany od razu. Między urządzeniami dane przenosi kopia zapasowa.
-- **Tryb Supabase:** dane drużyny są w bazie Supabase (tabela `docs`), a każdy widzi zmiany na żywo. Co kto może zapisać, ustala baza (punkt 13.4). Na urządzeniu zostaje tylko sesja logowania (supabase-js, localStorage), aktywny mecz i podgląd zmian na boisku; żadne hasło nie jest zapisywane w localStorage.
-- **Zawsze na urządzeniu:** wybór „Jestem” (poza trybem Supabase), aktywny mecz i podgląd zmian na boisku. Stan kłódki i podgląd pozycji przyjęcia (punkt 4.3) nie są zapisywane: są tylko w pamięci strony, a po wejściu na stronę kłódka jest zamknięta i pozycje są z tabeli.
+- **Tryb Supabase:** dane drużyny są w bazie Supabase (tabela `docs`), a każdy widzi zmiany na żywo. Co kto może zapisać, ustala baza (punkt 13.4). Na urządzeniu zostaje tylko sesja logowania (supabase-js, localStorage), aktywny mecz, podgląd zmian na boisku i motyw; żadne hasło nie jest zapisywane w localStorage.
+- **Zawsze na urządzeniu:** wybór „Jestem” (poza trybem Supabase), aktywny mecz, podgląd zmian na boisku i motyw (`motyw`, punkt 2.1). Stan kłódki i podgląd pozycji przyjęcia (punkt 4.3) nie są zapisywane: są tylko w pamięci strony, a po wejściu na stronę kłódka jest zamknięta i pozycje są z tabeli.
 - **Podgląd zmian na boisku** (punkt 4.7): localStorage, klucz `podglad`, wartość JSON `{ "p": { idZawodnika: rola }, "base": { rola: idZawodnika } }`. `p` to role zawodników w podglądzie (rola to `S`, `OH1`, `MB1`, `OPP`, `OH2`, `MB2` albo `L`, każda najwyżej raz). `base` to pierwszy skład bez usuniętych zawodników (pusta rola to `""`), z którego powstał podgląd. Gdy pierwszy skład trenera przestaje się z nim zgadzać, podgląd znika. Brak klucza (albo zła wartość) oznacza, że boisko pokazuje pierwszy skład. Klucz nie trafia do bazy ani do kopii zapasowej. Inne karty tej samej przeglądarki widzą zmianę od razu. Wylogowanie usuwa klucz.
 - **Stare klucze:** po starcie strona usuwa z localStorage klucze `szkic_przyjecie` i `podglad_przyjecie`, jeśli zostały w przeglądarce. Strona ich nie używa.
 - **Filmy:** ze wspólną bazą plik trafia do wspólnego magazynu plików strony, a wpis do kolekcji `clips`; wgrywać może każdy, kto ma dostęp do strony. Bez wspólnej bazy plik zostaje w pamięci przeglądarki (IndexedDB `womy-filmy`), a wpis w danych lokalnych. Kopia zapasowa zawiera opisy filmów, ale nie same nagrania.
@@ -831,20 +941,23 @@ Tytuł „Skład i ustawienie wyjściowe”. Od góry:
 | `events/{id}` | `type` (`trening`/`mecz`/`womy`/`inne`), `title`, `date` (RRRR-MM-DD), `time`, `place`, `note`, `att` {idZawodnika: `tak`/`nie`} |
 | `matches/{id}` | `opp`, `date`, `at` (znacznik czasu), `done`, `lu` {rola: idZawodnika}, `sets[]` |
 | `matches.sets[]` | `r0` (ustawienie startowe), `s0` (1 = my zagrywamy), `ra[]` punkty, `ps[]` akcje zawodników, `sb[]` zmiany |
-| `ra[]` | `r` ustawienie, `s` 1 = nasza zagrywka, `q` jakość przyjęcia (`-`/`+`/`#`), `w` 1 = nasz punkt, `y` powód, `n` numer wpisu |
-| `ps[]` | `p` idZawodnika, `k` (`rec`/`att`/`blk`/`srv`), `v` (`neg`/`poz`/`perf` · `+`/`0`/`-` · `pkt` · `err`/`poz`/`as`), `n` |
+| `ra[]` | `r` ustawienie, `s` 1 = nasza zagrywka, `q` jakość przyjęcia (`-`/`+`/`#`; starsze `!` = błąd), `w` 1 = nasz punkt, `y` powód, `n` numer wpisu |
+| `ps[]` | `p` idZawodnika, `k` (`rec` przyjęcie / `att` atak / `blk` blok / `srv` zagrywka / `def` obrona), `v` (`neg`/`poz`/`perf` · `+`/`0`/`-` · `pkt` · `err`/`poz`/`as` · `pkt`), `n`. Obrona to zawsze `k: "def"`, `v: "pkt"` i nie dodaje punktu; starsze dane bez obron działają bez zmian |
 | `sb[]` | `slot` rola, `out` schodzący, `in` wchodzący, `n` |
 | `rivals/{id}` | `name`, `serve`, `recv`, `att`, `plan` |
 | `clips/{id}` | `title`, `player` (idZawodnika albo puste = cała drużyna), `kind` (akcja), `match` (idMeczu albo puste), `by` (kto dodał: idZawodnika albo `trener`), `at` (znacznik czasu), `src` (`asset`/`local`/`link`/`sb`), `aid` i `url` (plik we wspólnym magazynie plików), `lid` (plik w pamięci urządzenia), `path` (plik w buckecie `clips` Supabase: `<team_id>/<id>.<rozszerzenie>`), `url` (link https), `size` (bajty). W trybie Supabase `by` to id zawodnika albo `trener` |
+| `comments/{id}` | jeden komentarz pod filmem: `clip` (idFilmu z `clips`), `by` (autor: idZawodnika albo `trener`), `text` (1–300 znaków, przycięty), `at` (znacznik czasu ms). Komentarze z `by` = `trener` są przypięte. Usunięcie filmu usuwa jego komentarze: bez logowania robi to strona, w trybie Supabase wyzwalacz w bazie |
 | `cfg/team` | `name` |
 | `cfg/lineup` | `S`, `OH1`, `MB1`, `OPP`, `OH2`, `MB2`, `L` → idZawodnika (stare pole `order` jest ignorowane) |
 | stare dokumenty | `cfg/checklist`, `cfg/plan`, `cfg/receive` i `checks/*` istnieją w starszych danych, ale strona ich nie używa. `cfg/receive` w kopii zapasowej jest przy wczytywaniu pomijany bez błędu |
 
 Kopia zapasowa: `{ "app": "druzyna-siatkowka", "version": 1, "exported": data ISO, "data": { kolekcja: { id: dokument } } }`. Przy wczytywaniu przyjmowane są tylko identyfikatory `[A-Za-z0-9_-]{1,40}` i dokumenty-obiekty. W trybie Supabase wczytuje ją tylko trener: dokumenty trafiają do tabeli `docs` paczkami po 200 (nadpisują te o tych samych id), a filmy inne niż linki są pomijane, bo pliki nie są częścią kopii.
 
+Komentarze w kopii: eksport zawiera `comments`, ale tylko komentarze do filmów, które też są w kopii. Wczytywanie pomija komentarze do filmów, których nie ma ani na stronie, ani w tej samej kopii (w trybie Supabase także komentarze do pominiętych filmów z plikami).
+
 Zasady zapisu:
 - Zapisy do jednego dokumentu idą po kolei, a jeśli w trakcie przyjdzie nowsza wersja, zapisuje się tylko ona.
-- Gdy ktoś pisze w polu, odświeżanie widoku czeka, aż wyjdzie z pola.
+- Gdy ktoś pisze w polu, odświeżanie widoku czeka, aż wyjdzie z pola. Wyjątek: pole komentarza pod filmem; wtedy widok odświeża się od razu, ale samego pola nie rusza (punkt 7.4).
 - Każdy tekst od użytkownika trafia na stronę przez `esc()` albo `textContent`.
 
 ---
@@ -875,9 +988,9 @@ Tryb włącza wypełniony `assets/config.js` (punkt 0.1). Konfigurację projektu
 
 ### 13.2 Ekran logowania (`#v-login`)
 
-Przed zalogowaniem strona pokazuje tylko nagłówek („Centrum drużyny siatkówki”, podtytuł, stan „Zaloguj się, żeby zobaczyć dane drużyny.”), kartę logowania i stopkę. Nie ma paska zakładek, odliczania ani danych drużyny.
+Przed zalogowaniem strona pokazuje tylko nagłówek z nazwą „Centrum drużyny siatkówki”, kartę logowania i stopkę. Nie ma pasków zakładek, odliczania, znaczka osoby ani danych drużyny.
 
-Karta: tło `--card`, zaokrąglenie 16 px, maks. 480 px, wyśrodkowana. Błąd to pole z czerwoną kreską po lewej (`.auth-msg`), informacja to pole z zieloną kreską (`.auth-info`). Przycisk w trakcie pracy jest wyłączony z napisem „Chwileczkę…”. Po błędzie wpisane pola zostają.
+Karta: tło `--card`, ramka `--line`, zaokrąglenie 16 px, maks. 480 px, wyśrodkowana; tytuł Barlow Condensed, przycisk główny pomarańczowy, odnośniki niebieskie (`--blue-t`) podkreślone. Błąd to pole z czerwoną kreską po lewej (`.auth-msg`), informacja to pole z zieloną kreską (`.auth-info`). Przycisk w trakcie pracy jest wyłączony z napisem „Chwileczkę…”. Po błędzie wpisane pola zostają.
 
 | Ekran | Zawartość |
 |---|---|
@@ -894,25 +1007,25 @@ Komunikaty: „Zły login albo hasło.” (także nieznany login), „Wpisz popr
 
 ### 13.3 Po zalogowaniu
 
-- W nagłówku zamiast pola „Jestem” jest zalogowana osoba i „Wyloguj” (punkt 3.1). Wszystko, co korzystało z „Jestem” (obecność, autor filmu, prawo do usunięcia filmu), korzysta z zalogowanej osoby.
+- Znaczek w nagłówku i karta osoby na ekranie Więcej pokazują zalogowaną osobę, a zamiast pola „Jestem” jest „Wyloguj” (punkty 3.1 i 3.6). Wszystko, co korzystało z „Jestem” (obecność, autor filmu i komentarza, prawo do usunięcia filmu i komentarza), korzysta z zalogowanej osoby.
 - Widoki tylko do odczytu opisują punkty 4.3, 5.1, 8, 9 i 10. Przyciski, których dana osoba nie może użyć, są ukryte, a baza i tak odrzuca takie zmiany.
 
 ### 13.4 Uprawnienia
 
 | Kto | Może |
 |---|---|
-| Trener | wszystko: skład, ustawienie wyjściowe, kalendarz, rywale, mecze, usuwanie dowolnych filmów, zakładka „Panel trenera” |
+| Trener | wszystko: skład, ustawienie wyjściowe, kalendarz, rywale, mecze, usuwanie dowolnych filmów i komentarzy, przypięte komentarze pod filmami, zakładka „Panel trenera” |
 | Statystyk (przełącznik w Panelu trenera) | jak zawodnik, a do tego dodawanie, zapis, kontynuowanie, anulowanie i usuwanie meczów |
-| Zawodnik | oglądać wszystkie zakładki poza Panelem trenera; zaznaczać tylko własną obecność; dodawać filmy i usuwać własne; zmieniać zawodników na boisku i przesuwać pozycje przyjęcia w podglądzie na swoim urządzeniu (punkty 4.3 i 4.7) |
+| Zawodnik | oglądać wszystkie zakładki poza Panelem trenera; zaznaczać tylko własną obecność; dodawać filmy i usuwać własne; komentować każdy film i usuwać własne komentarze (komentarz zawodnika nigdy nie jest przypięty); zmieniać zawodników na boisku i przesuwać pozycje przyjęcia w podglądzie na swoim urządzeniu (punkty 4.3 i 4.7) |
 
 Jak to sprawdza baza (RLS włączone na wszystkich tabelach, domyślnie wszystko zabronione):
 
 | Tabela / operacja | Kto |
 |---|---|
 | `docs` odczyt | członkowie tej drużyny |
-| `docs` dodanie | trener; statystyk w `matches`; każdy członek w `clips`, gdy `data.by` to on sam |
-| `docs` zmiana | trener; statystyk w `matches` |
-| `docs` usunięcie | trener; statystyk w `matches`; autor filmu w `clips` |
+| `docs` dodanie | trener; statystyk w `matches`; każdy członek w `clips`, gdy `data.by` to on sam; każdy członek w `comments`, gdy `data.by` to on sam, `data.text` ma 1–300 znaków, a film `data.clip` jest w `clips` tej drużyny (zawodnik nie doda komentarza z `by` = `trener`, więc przypięcia nie da się podrobić) |
+| `docs` zmiana | trener; statystyk w `matches` (komentarzy nie zmienia nikt poza trenerem) |
+| `docs` usunięcie | trener; statystyk w `matches`; autor filmu w `clips`; autor komentarza w `comments` |
 | obecność | funkcja `set_attendance`: zmienia tylko `att[własne id]` (wartości `tak`, `nie` albo puste) |
 | `teams` odczyt | członkowie tej drużyny; zmiany tylko przez funkcje |
 | `accounts` odczyt | trener tej drużyny; zmiany tylko przez funkcje |
@@ -927,12 +1040,12 @@ Ograniczenie Realtime: zdarzenie usunięcia wiersza `docs` zawiera tylko klucz g
 
 - Prywatny bucket `clips`, limit 50 MB, tylko `video/*`. Ścieżka pliku: `<team_id>/<id>.<rozszerzenie>`.
 - Czytać i wgrywać mogą członkowie drużyny w folderze swojej drużyny. Usuwać: trener każdy plik, pozostali własne (właściciel pliku albo autor wpisu filmu z tą ścieżką).
-- Odtwarzanie przez `createSignedUrl` ważny 1 godzinę. Strona odnawia adres przed wygaśnięciem, a na otwartej zakładce Highlights sprawdza to co 2 minuty.
+- Odtwarzanie przez `createSignedUrl` ważny 1 godzinę. Strona odnawia adres przed wygaśnięciem, a na otwartym ekranie Filmy sprawdza to co 2 minuty.
 - Wgrywanie: najpierw plik, potem wpis. Gdy wpisu nie da się zapisać, plik jest usuwany. Usuwanie: najpierw plik, potem wpis.
 
 ### 13.6 Zakładka „Panel trenera” (`#trener`)
 
-Ostatnia zakładka, tylko dla zalogowanego trenera (na telefonie „Trener”). Sekcje od góry:
+Tylko dla zalogowanego trenera: na komputerze (od 1020 px) ostatnia pozycja paska zakładek, poza tym link na ekranie Więcej. Nad nagłówkiem wiersz „‹ Więcej”. Każda sekcja to osobna karta. Sekcje od góry:
 
 1. **„Drużyna”:** pole „Nazwa drużyny” (przeniesione ze Składu, zapis po wyjściu z pola, nazwa trafia też do tabeli `teams`) oraz pole „Twój login” (login trenera, zapis po wyjściu z pola; zajęty: „Login „*login*” jest już zajęty.”). Pod spodem notka, że wszyscy logują się swoim loginem i hasłem, a loginy są unikalne na całej stronie.
 2. **„Hasła”:** trzy kafelki obok siebie (na wąskim ekranie jeden pod drugim):
@@ -956,13 +1069,13 @@ Ostatnia zakładka, tylko dla zalogowanego trenera (na telefonie „Trener”). 
 | `login_attempts` | nieudane hasła grupowe, hasła trenera i nieznane loginy: klucz: login małymi literami albo „T/<id drużyny>” (limit drużyny) i czas |
 | `docs` | dokumenty strony (punkt 0.3), maks. 1 MB na dokument, kolekcje jak w 12.2 |
 
-Wyzwalacze: `docs` dostaje `updated_at` i `updated_by` przy każdym zapisie; dodanie zawodnika zakłada konto z loginem; zmiana `cfg/team` zmienia nazwę w `teams`; usunięcie zawodnika usuwa jego konto i użytkownika Auth.
+Wyzwalacze: `docs` dostaje `updated_at` i `updated_by` przy każdym zapisie; dodanie zawodnika zakłada konto z loginem; zmiana `cfg/team` zmienia nazwę w `teams`; usunięcie zawodnika usuwa jego konto i użytkownika Auth; usunięcie filmu (`clips`) usuwa jego komentarze (`comments`), także gdy film usuwa ktoś, kto nie jest autorem komentarzy (funkcja `docs_clip_comments`, SECURITY DEFINER).
 
 Funkcje dla strony: `create_team`, `my_session`, `touch_login`, `player_lookup`, `player_check_group`, `coach_email` i `login_available` (także bez logowania), `player_claim`, `doc_merge`, `set_attendance`, oraz tylko dla trenera `set_group_password`, `set_coach_email`, `set_login`, `set_coach_login`, `set_stat`, `reset_player`, `delete_team`.
 
 ### 13.8 Migracje
 
-Wklejane po kolei w SQL Editor: `001_tabele.sql`, `002_uprawnienia.sql`, `003_funkcje.sql`, `004_wyzwalacze.sql`, `005_filmy.sql`, `006_realtime.sql`, `007_email_trenera.sql`. Każdy plik da się wkleić ponownie bez błędu (`if not exists`, `create or replace`, `drop policy if exists`).
+Wklejane po kolei w SQL Editor: `001_tabele.sql`, `002_uprawnienia.sql`, `003_funkcje.sql`, `004_wyzwalacze.sql`, `005_filmy.sql`, `006_realtime.sql`, `007_email_trenera.sql`, `008_komentarze.sql` (kolekcja `comments`, uprawnienia do komentarzy i ich usuwanie razem z filmem). Każdy plik da się wkleić ponownie bez błędu (`if not exists`, `create or replace`, `drop policy if exists`).
 
 ### 13.9 Gotowe, gdy
 

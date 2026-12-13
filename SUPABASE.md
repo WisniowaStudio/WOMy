@@ -24,6 +24,9 @@ W menu po lewej otwórz **SQL Editor** → **New query**. Wklej po kolei zawarto
 | 5 | `005_filmy.sql` | prywatny schowek na filmy (do 50 MB, tylko wideo) |
 | 6 | `006_realtime.sql` | zmiany widoczne u wszystkich na żywo |
 | 7 | `007_email_trenera.sql` | e-mail trenera do linku „Nie pamiętam hasła” |
+| 8 | `008_komentarze.sql` | komentarze pod filmami w Highlights |
+
+Plik `008_komentarze.sql` dodaje komentarze pod filmami: każdy członek drużyny komentuje i usuwa swoje komentarze, trener może usunąć każdy, a usunięcie filmu usuwa też jego komentarze.
 
 Każdy plik można wkleić ponownie bez błędu, np. gdy pojawi się jego nowsza wersja. Najprościej wkleić wtedy znowu wszystkie po kolei, od `001`.
 
