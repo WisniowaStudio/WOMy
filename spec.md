@@ -47,7 +47,7 @@ Cała strona korzysta z jednej warstwy danych z czterema operacjami: **nasłuchi
 **Tryb lokalny (domyślny, obowiązkowy):**
 - localStorage, klucz `druzyna-siatkowka-v1`, wartość JSON `{ kolekcja: { id: dokument } }`.
 - Zdarzenie `storage` odświeża dane w innych kartach tej samej przeglądarki.
-- Osobne klucze localStorage: `me` (wybór „Jestem”: id zawodnika, `"trener"` albo pusty tekst) i `am` (id aktywnego meczu albo `null`), oba jako JSON. We wszystkich trybach są też klucze `podglad`, `podglad_przyjecie` i `szkic_przyjecie` (punkt 12.1).
+- Osobne klucze localStorage: `me` (wybór „Jestem”: id zawodnika, `"trener"` albo pusty tekst) i `am` (id aktywnego meczu albo `null`), oba jako JSON. We wszystkich trybach jest też klucz `podglad` (punkt 12.1).
 - Pliki filmów: IndexedDB, baza `womy-filmy`, wersja 1, magazyn obiektów `v`, klucz = pole `lid` wpisu, wartość = plik wideo. Odtwarzanie przez `URL.createObjectURL`.
 - Gdy przeglądarka nie pozwala zapisać, komunikat „Przeglądarka nie pozwala zapisać danych na tym urządzeniu.”
 
@@ -87,7 +87,7 @@ Strona szkolnej drużyny siatkarskiej przygotowującej się do **WOMY – Warsza
 
 | Kto | Co robi |
 |---|---|
-| Trener | Ustawia skład i ustawienie wyjściowe, dodaje terminy, prowadzi notatki o rywalach, przesuwa pozycje przyjęcia na boisku i zapisuje je dla drużyny. |
+| Trener | Ustawia skład i ustawienie wyjściowe, dodaje terminy, prowadzi notatki o rywalach. |
 | Zawodnicy | Sprawdzają ustawienia, zaznaczają obecność. |
 | Osoba na ławce | Zapisuje mecz na żywo: punkty, akcje zawodników i zmiany. |
 
@@ -284,53 +284,36 @@ Koło o promieniu 19, biała obwódka 2,5. W środku: numer zawodnika przypisane
 
 ### 4.3 Kłódka (`#lockbtn`)
 
+Ustawienie przy przyjęciu zagrywki jest stałe: pochodzi tylko z tabeli w punkcie 4.5 i nikt go nie zmienia dla drużyny, także trener. Kłódka służy wyłącznie do chwilowego podglądu przesuniętych pozycji na własnym urządzeniu.
+
 **Wygląd**
 
 - Koło 40×40 px w prawym górnym rogu boiska (4 px od krawędzi), bez tła i ramki.
 - Ikona kłódki 17×17 px, obrys 2,2 px.
-- **Zamknięta:** kabłąk zamknięty, kolor biały, krycie 0,45 (0,9 po najechaniu albo przy fokusie). Etykieta i podpowiedź: „Pozycje zablokowane, kliknij, aby przesuwać”.
-- **Otwarta:** kabłąk otwarty z prawej strony, kolor `--ball`, krycie 0,85. Etykieta i podpowiedź: u osoby, która może zapisywać ustawienia (trener, tryb bez logowania), „Przesuwasz pozycje – zamknij, aby zapisać”, a u zawodnika i statystyka „Przesuwasz pozycje u siebie (podgląd) – kliknij, aby zablokować”.
+- W obu stanach ten sam kolor i krycie: biały, krycie 0,45 (0,9 po najechaniu albo przy fokusie). Stan rozróżnia tylko ikona.
+- **Zamknięta:** kabłąk wpięty w korpus z obu stron. Etykieta i podpowiedź: „Pozycje zablokowane – kliknij, aby przesuwać u siebie”.
+- **Otwarta:** kabłąk podniesiony i odpięty z prawej strony (prawe ramię kończy się wyraźnie nad korpusem). Etykieta i podpowiedź: „Przesuwasz pozycje u siebie (podgląd) – kliknij, aby zablokować”.
 
 **Kiedy wolno przesuwać**
 
-- Kłódkę widzi każdy: trener, statystyk, zawodnik i tryb bez logowania.
+- Kłódka działa tak samo dla wszystkich: trenera, statystyka, zawodnika i trybu bez logowania.
 - Stan kłódki dotyczy tylko tego urządzenia i nie jest nigdzie zapisywany. Otwarcie u jednej osoby nic nie zmienia u innych. Po wejściu na stronę (także po odświeżeniu) kłódka jest zamknięta.
 - Przeciąganie działa tylko w trybie „Przyjęcie zagrywki” przy otwartej kłódce. Wtedy kursor nad żetonem to „łapka”, a przewijanie dotykiem na boisku jest wyłączone. W pozostałych przypadkach dotyk przewija stronę.
 - Próba przeciągnięcia przy zamkniętej kłódce pokazuje komunikat „Pozycje są zablokowane. Kliknij kłódkę, żeby je przesuwać.”
 - W trybie zmiany ołówka (punkt 4.7) przeciąganie jest wyłączone, także przy otwartej kłódce.
-- Przeciągnięty żeton nigdy nie zapisuje się od razu dla drużyny. Co się z nim dzieje, zależy od osoby (niżej).
+- Kliknięcie kłódki tylko ją otwiera albo zamyka, bez żadnego pytania.
 
-**Zawodnik i statystyk: podgląd na swoim urządzeniu**
+**Podgląd tylko w pamięci strony**
 
-- Przesunięte pozycje to podgląd tylko na tym urządzeniu. Nie trafiają do bazy ani do kopii zapasowej. Zapisują się w localStorage `podglad_przyjecie` (punkt 12.1), więc zostają po odświeżeniu strony.
-- Gdy podgląd różni się od zapisanego ustawienia trenera, nad boiskiem jest pasek podglądu (ten sam co przy ołówku, punkt 4.7): „Podgląd zmian – ustawienie drużyny się nie zmienia.” z przyciskiem „Wróć do ustawienia trenera”. Przy obu podglądach naraz (ołówek i kłódka) pasek jest jeden, a przycisk czyści oba.
-- Zamknięcie kłódki nie kończy podglądu, tylko blokuje dalsze przesuwanie.
+- Przesunięte pozycje to podgląd tylko na tym urządzeniu, trzymany w pamięci strony osobno dla każdego ustawienia R1–R6. Nie trafiają do bazy, do localStorage ani do kopii zapasowej. Nie ma zapisu pozycji przyjęcia dla drużyny.
+- Podgląd zostaje przy przełączaniu ustawień R1–R6, momentów akcji i zakładek oraz po zamknięciu kłódki: boisko dalej pokazuje przesunięte pozycje, tylko nie da się ich ruszać.
+- Gdy w którymkolwiek ustawieniu pozycje różnią się od tabeli, nad boiskiem jest pasek podglądu (ten sam co przy ołówku, punkt 4.7): „Podgląd zmian – ustawienie drużyny się nie zmienia.” z przyciskiem „Wróć do ustawienia drużyny”. Przy obu podglądach naraz (ołówek i pozycje przyjęcia) pasek jest jeden, a przycisk czyści oba (pozycje przyjęcia we wszystkich R1–R6).
+- „Przywróć domyślne ustawienie przyjęcia” (punkt 4.4) widzi każdy. Kliknięcie od razu, bez pytania, przywraca pozycje z tabeli tylko w bieżącym ustawieniu.
 - Podgląd pozycji przyjęcia kończy się:
-  - po wylogowaniu,
-  - po kliknięciu „Wróć do ustawienia trenera”,
-  - gdy trener zapisze nowe pozycje przyjęcia dla danego ustawienia (R1–R6). Wtedy znika tylko podgląd tego ustawienia, a strona pokazuje komunikat „Trener zmienił ustawienie przyjęcia – podgląd wyczyszczony.” Strona sprawdza to dopiero po wczytaniu danych drużyny.
-
-**Trener i tryb bez logowania: szkic zapisywany po potwierdzeniu**
-
-- Przy otwartej kłódce przesunięte pozycje są **szkicem** na tym urządzeniu (localStorage `szkic_przyjecie`, punkt 12.1). Szkic zostaje po odświeżeniu strony, a boisko pokazuje go także przy zamkniętej kłódce.
-- Gdy szkic różni się od zapisanego ustawienia, nad boiskiem jest pasek (jak pasek podglądu, ale z pomarańczową kreską `--court`): „Niezapisane zmiany przyjęcia (R1, R5)” z wypisanymi ustawieniami, których dotyczą, i przyciskiem „Zapisz albo odrzuć”, który otwiera okienko potwierdzenia.
-- **Zamknięcie kłódki przy niezapisanych zmianach** otwiera okienko potwierdzenia (niżej). Zamknięcie bez zmian zamyka kłódkę od razu.
-- **Wylogowanie przy niezapisanym szkicu** („Wyloguj” w nagłówku albo w Panelu trenera) najpierw otwiera to samo okienko, ale tylko z „Zapisz dla drużyny” i „Odrzuć zmiany”. Po wyborze następuje wylogowanie, a przy zapisie dopiero po wysłaniu zmian do bazy. `Esc` zamyka okienko i nie wylogowuje.
-- „Przywróć domyślne ustawienie przyjęcia” (punkt 4.4) widzi tylko trener i tryb bez logowania:
-  - przy otwartej kłódce przywraca pozycje z tabeli w szkicu, a zapis następuje dopiero po potwierdzeniu,
-  - przy zamkniętej kłódce otwiera okienko potwierdzenia z „Zapisz dla drużyny” (zapisuje od razu) i „Odrzuć zmiany” (nic nie zmienia). `Esc` działa jak „Odrzuć zmiany”.
-- Zapis dla drużyny trafia do `cfg/receive.R1…R6` (punkt 4.5). Dla każdego zmienionego ustawienia zapisują się role, których pozycje różnią się od tabeli. Gdy wszystkie są jak w tabeli, zapis tego ustawienia jest usuwany.
-
-**Okienko potwierdzenia (`#dlg`)**
-
-- Na przyciemnionym tle (`rgba(6, 14, 28, .55)`) wyśrodkowana karta `--card`, zaokrąglenie 16 px, padding 20 px, maks. 420 px szerokości i wysokość ekranu minus 32 px (dłuższa treść się przewija). `role="dialog"`, `aria-modal="true"`. Strona pod spodem się nie przewija.
-- Tytuł „Wprowadzić zmiany dla całej drużyny?” (24 px), pod nim „Zmienione ustawienia: **R1, R5**”. Przy wylogowaniu na końcu jest dopisane „. Potem nastąpi wylogowanie.”, a przy przywracaniu jest napis „Przywrócenie domyślnego ustawienia przyjęcia: **R3**”.
-- Przyciski:
-  - główny „Zapisz dla drużyny”: zapisuje pozycje dla drużyny, czyści szkic i zamyka kłódkę,
-  - „Odrzuć zmiany”: czyści szkic, przywraca zapisane pozycje i zamyka kłódkę,
-  - „Wróć do przesuwania” (tylko przy zamykaniu kłódki): zamyka okienko, a kłódka zostaje otwarta.
-- Przy otwarciu fokus trafia na „Zapisz dla drużyny”. Tab krąży tylko po przyciskach okienka. `Esc` działa jak „Wróć do przesuwania”. Po zamknięciu okienka fokus wraca tam, gdzie był.
-- Na wąskim ekranie (≤ 420 px) przyciski są jeden pod drugim, na pełną szerokość. Na szerszym stoją obok siebie i zawijają się do kolejnego wiersza.
+  - po odświeżeniu strony albo zamknięciu karty,
+  - po wylogowaniu (wylogowanie działa od razu, bez pytania),
+  - po kliknięciu „Wróć do ustawienia drużyny” (wszystkie ustawienia),
+  - po kliknięciu „Przywróć domyślne ustawienie przyjęcia” (tylko bieżące ustawienie).
 
 ### 4.4 Panel sterowania
 
@@ -350,7 +333,7 @@ Od góry:
 
      Zamiast nazwiska, gdy rola nie ma przypisanej osoby, stoi nazwa roli. Przy ≤ 460 px etykiety są nad wartościami.
    - w trybach „Strefy (formalnie)” i „Przyjęcie zagrywki” komunikat o przepisach (punkt 4.6),
-   - w trybie „Przyjęcie zagrywki”, tylko u trenera i w trybie bez logowania, gdy pozycje na boisku (zapisane albo ze szkicu) różnią się od tabeli: przycisk tekstowy „Przywróć domyślne ustawienie przyjęcia” dla bieżącego ustawienia (działanie w punkcie 4.3).
+   - w trybie „Przyjęcie zagrywki”, u każdego, gdy pozycje na boisku w bieżącym ustawieniu (z podglądu, punkt 4.3) różnią się od tabeli: przycisk tekstowy „Przywróć domyślne ustawienie przyjęcia” dla bieżącego ustawienia (działanie w punkcie 4.3).
 
 Kliknięcie ustawienia, trybu albo „Następny obrót” przerywa animację.
 
@@ -383,7 +366,7 @@ Strefa roli po obrotach: `((p − 1 − k) mod 6) + 1`, gdzie *p* to strefa w R1
 
 (Wartości to x / y. W R2 atakujący stoi z tyłu, między przyjmującymi P1 i P2. W R6 rozgrywający i atakujący stoją blisko siatki.)
 
-- Pozycje zapisane dla drużyny są w `cfg/receive.R1…R6` i zastępują wartości z tabeli. Trafiają tam dopiero po zamknięciu kłódki i potwierdzeniu (punkt 4.3). Na boisku szkic trenera albo podgląd zawodnika zastępuje zapisane pozycje tylko na danym urządzeniu. Zapis meczu zawsze korzysta z pozycji zapisanych dla drużyny.
+- Pozycje przyjęcia pochodzą tylko z tej tabeli: korzystają z niej boisko, animacja akcji i zapis meczu. Nie ma ustawienia przyjęcia zapisanego dla drużyny; dokument `cfg/receive` nie jest ani czytany, ani zapisywany. Na boisku (także w animacji) podgląd z kłódki (punkt 4.3) zastępuje wartości z tabeli tylko na danym urządzeniu i tylko do odświeżenia strony. Zapis meczu zawsze korzysta z tabeli.
 - Przeciągany żeton nie wyjdzie poza obszar x −0,04…1,10, y 0,03…1,15.
 
 **Strzałki ruchu po przyjęciu** (tylko w tym trybie): każda strzałka zaczyna się przy krawędzi żetonu (21 jednostek od środka) i kończy grotem w celu. Łuk wygina się na zewnątrz o min(26 jednostek, 18% długości). Strzałek krótszych niż 30 jednostek się nie rysuje. Podczas przeciągania strzałki znikają, a po upuszczeniu rysują się od nowa.
@@ -433,7 +416,7 @@ Ołówek pozwala sprawdzić na boisku inny skład bez zmieniania składu drużyn
 **Ołówek**
 
 - Koło 40×40 px w lewym górnym rogu boiska (4 px od krawędzi), symetrycznie do kłódki. Bez tła i ramki.
-- Ikona ołówka 17×17 px, obrys 2,2 px, kolor biały, krycie 0,45 (0,9 po najechaniu albo przy fokusie), czyli jak zamknięta kłódka.
+- Ikona ołówka 17×17 px, obrys 2,2 px, kolor biały, krycie 0,45 (0,9 po najechaniu albo przy fokusie), czyli jak kłódka.
 - Etykieta i podpowiedź: „Zmień zawodników na boisku (tylko podgląd)”. `aria-pressed` pokazuje, czy tryb zmiany jest włączony.
 - Kliknięcie włącza **tryb zmiany**. Ikona zmienia się wtedy w ptaszka (17×17 px, `#52d28f`, krycie 1). Ponowne kliknięcie kończy tryb zmiany.
 - Tryb zmiany wyłącza się po wyjściu z zakładki i po odświeżeniu strony. Podgląd zostaje.
@@ -458,9 +441,9 @@ Ołówek pozwala sprawdzić na boisku inny skład bez zmieniania składu drużyn
 
 - Skład drużyny się nie zmienia: podgląd nie trafia do bazy (`put`, `upd`, `del`) ani do kopii zapasowej. Zakładki Skład i Mecze dalej korzystają z pierwszego składu trenera. Podgląd działa także dla osób, które nie mogą edytować składu.
 - Podgląd jest zapisany w localStorage pod kluczem `podglad` (punkt 12.1).
-- Gdy podgląd różni się od pierwszego składu, nad boiskiem jest pasek. Ma tło `--card`, żółtą kreskę `--ball` 4 px z lewej, zaokrąglenie 10 px, tekst 14 px, 600. Na pasku jest napis „Podgląd zmian – ustawienie drużyny się nie zmienia.” i przycisk „Wróć do ustawienia trenera”, który przywraca ustawienie wyjściowe ze Składu. Ten sam pasek pokazuje podgląd pozycji przyjęcia (punkt 4.3). Przy obu podglądach pasek jest jeden, a przycisk czyści oba. Gdy po kolejnych zmianach skład znowu jest taki jak pierwszy, podgląd i pasek znikają same.
+- Gdy podgląd różni się od pierwszego składu, nad boiskiem jest pasek. Ma tło `--card`, żółtą kreskę `--ball` 4 px z lewej, zaokrąglenie 10 px, tekst 14 px, 600. Na pasku jest napis „Podgląd zmian – ustawienie drużyny się nie zmienia.” i przycisk „Wróć do ustawienia drużyny”, który przywraca ustawienie wyjściowe ze Składu. Ten sam pasek pokazuje podgląd pozycji przyjęcia (punkt 4.3). Przy obu podglądach pasek jest jeden, a przycisk czyści oba. Gdy po kolejnych zmianach skład znowu jest taki jak pierwszy, podgląd i pasek znikają same.
 - Wyjście z zakładki i odświeżenie strony **nie** kończą podglądu. Podgląd kończy się (boisko wraca do pierwszego składu) tylko:
-  - po kliknięciu „Wróć do ustawienia trenera”,
+  - po kliknięciu „Wróć do ustawienia drużyny”,
   - po wylogowaniu (tryb Supabase),
   - gdy trener zmieni pierwszy skład (ustawienie wyjściowe w Składzie, także przez automatyczne uzupełnienie) albo usunie zawodnika z pierwszego składu lub z podglądu. Wtedy boisko pokazuje nowy skład trenera, a strona pokazuje komunikat „Trener zmienił pierwszy skład – podgląd wyczyszczony.” Strona sprawdza to dopiero wtedy, gdy dane drużyny są już wczytane z bazy.
 
@@ -799,8 +782,6 @@ Tytuł „Skład i ustawienie wyjściowe”. Od góry:
 | automatyczne uzupełnienie pierwszego składu | „Dodano do pierwszego składu: #5 Katarzyna Zielińska (Przyjmujący 1)” |
 | cofnięcie zmiany | „Cofnięto zmianę” |
 | przeciąganie przy zamkniętej kłódce | „Pozycje są zablokowane. Kliknij kłódkę, żeby je przesuwać.” |
-| trener zapisał nowe pozycje przyjęcia w trakcie podglądu zawodnika | „Trener zmienił ustawienie przyjęcia – podgląd wyczyszczony.” |
-| okienko (nie toast): zamknięcie kłódki, wylogowanie albo „Zapisz albo odrzuć” przy niezapisanym szkicu, „Przywróć domyślne ustawienie przyjęcia” przy zamkniętej kłódce | tytuł „Wprowadzić zmiany dla całej drużyny?”, treść „Zmienione ustawienia: *R1, R5*” (przy wylogowaniu z dopiskiem „. Potem nastąpi wylogowanie.”, przy przywracaniu „Przywrócenie domyślnego ustawienia przyjęcia: *R3*”), przyciski „Zapisz dla drużyny”, „Odrzuć zmiany” i (przy zamykaniu kłódki) „Wróć do przesuwania” (punkt 4.3) |
 | trener zmienił pierwszy skład w trakcie podglądu zmian na boisku | „Trener zmienił pierwszy skład – podgląd wyczyszczony.” |
 | obecność bez wyboru osoby | „Najpierw wybierz u góry, kim jesteś.” |
 | kopia zapisana | „Kopia zapisana.” |
@@ -836,11 +817,10 @@ Tytuł „Skład i ustawienie wyjściowe”. Od góry:
 
 - **Ze wspólną bazą:** wszyscy z drużyny widzą te same dane i zmiany na żywo. Zapisywać mogą osoby z prawem edycji.
 - **Bez wspólnej bazy:** dane zapisują się w przeglądarce danego urządzenia. Inne karty tej samej przeglądarki widzą zmiany od razu. Między urządzeniami dane przenosi kopia zapasowa.
-- **Tryb Supabase:** dane drużyny są w bazie Supabase (tabela `docs`), a każdy widzi zmiany na żywo. Co kto może zapisać, ustala baza (punkt 13.4). Na urządzeniu zostaje tylko sesja logowania (supabase-js, localStorage), aktywny mecz, podgląd zmian na boisku oraz podgląd albo szkic pozycji przyjęcia; żadne hasło nie jest zapisywane w localStorage.
-- **Zawsze na urządzeniu:** wybór „Jestem” (poza trybem Supabase), aktywny mecz, podgląd zmian na boisku oraz podgląd i szkic pozycji przyjęcia. Stan kłódki nie jest zapisywany: po wejściu na stronę kłódka jest zamknięta.
+- **Tryb Supabase:** dane drużyny są w bazie Supabase (tabela `docs`), a każdy widzi zmiany na żywo. Co kto może zapisać, ustala baza (punkt 13.4). Na urządzeniu zostaje tylko sesja logowania (supabase-js, localStorage), aktywny mecz i podgląd zmian na boisku; żadne hasło nie jest zapisywane w localStorage.
+- **Zawsze na urządzeniu:** wybór „Jestem” (poza trybem Supabase), aktywny mecz i podgląd zmian na boisku. Stan kłódki i podgląd pozycji przyjęcia (punkt 4.3) nie są zapisywane: są tylko w pamięci strony, a po wejściu na stronę kłódka jest zamknięta i pozycje są z tabeli.
 - **Podgląd zmian na boisku** (punkt 4.7): localStorage, klucz `podglad`, wartość JSON `{ "p": { idZawodnika: rola }, "base": { rola: idZawodnika } }`. `p` to role zawodników w podglądzie (rola to `S`, `OH1`, `MB1`, `OPP`, `OH2`, `MB2` albo `L`, każda najwyżej raz). `base` to pierwszy skład bez usuniętych zawodników (pusta rola to `""`), z którego powstał podgląd. Gdy pierwszy skład trenera przestaje się z nim zgadzać, podgląd znika. Brak klucza (albo zła wartość) oznacza, że boisko pokazuje pierwszy skład. Klucz nie trafia do bazy ani do kopii zapasowej. Inne karty tej samej przeglądarki widzą zmianę od razu. Wylogowanie usuwa klucz.
-- **Podgląd pozycji przyjęcia** (zawodnik i statystyk, punkt 4.3): localStorage, klucz `podglad_przyjecie`, wartość JSON `{ "R1": { "pos": { rola: [x, y] }, "base": "…" }, … }`. `pos` to pozycje wszystkich żetonów przyjęcia w tym ustawieniu, a `base` to zapisane ustawienie trenera (tekst JSON z pozycjami), z którego powstał podgląd. Gdy zapisane ustawienie przestaje się z nim zgadzać, podgląd tego ustawienia znika. Ustawienie bez różnic nie jest zapisywane. Klucz nie trafia do bazy ani do kopii zapasowej i znika po wylogowaniu.
-- **Szkic pozycji przyjęcia** (trener i tryb bez logowania, punkt 4.3): localStorage, klucz `szkic_przyjecie`, wartość JSON `{ "R1": { rola: [x, y] }, … }` z niezapisanymi pozycjami. Do bazy (`cfg/receive`) trafia dopiero po zamknięciu kłódki i potwierdzeniu w okienku. Szkic równy zapisanemu ustawieniu znika sam. Klucz nie trafia do kopii zapasowej i znika po wylogowaniu.
+- **Stare klucze:** po starcie strona usuwa z localStorage klucze `szkic_przyjecie` i `podglad_przyjecie`, jeśli zostały w przeglądarce. Strona ich nie używa.
 - **Filmy:** ze wspólną bazą plik trafia do wspólnego magazynu plików strony, a wpis do kolekcji `clips`; wgrywać może każdy, kto ma dostęp do strony. Bez wspólnej bazy plik zostaje w pamięci przeglądarki (IndexedDB `womy-filmy`), a wpis w danych lokalnych. Kopia zapasowa zawiera opisy filmów, ale nie same nagrania.
 
 ### 12.2 Model danych
@@ -858,8 +838,7 @@ Tytuł „Skład i ustawienie wyjściowe”. Od góry:
 | `clips/{id}` | `title`, `player` (idZawodnika albo puste = cała drużyna), `kind` (akcja), `match` (idMeczu albo puste), `by` (kto dodał: idZawodnika albo `trener`), `at` (znacznik czasu), `src` (`asset`/`local`/`link`/`sb`), `aid` i `url` (plik we wspólnym magazynie plików), `lid` (plik w pamięci urządzenia), `path` (plik w buckecie `clips` Supabase: `<team_id>/<id>.<rozszerzenie>`), `url` (link https), `size` (bajty). W trybie Supabase `by` to id zawodnika albo `trener` |
 | `cfg/team` | `name` |
 | `cfg/lineup` | `S`, `OH1`, `MB1`, `OPP`, `OH2`, `MB2`, `L` → idZawodnika (stare pole `order` jest ignorowane) |
-| `cfg/receive` | `R1`…`R6` → {rola: [x, y]} |
-| stare dokumenty | `cfg/checklist`, `cfg/plan` i `checks/*` istnieją w starszych danych, ale strona ich nie używa |
+| stare dokumenty | `cfg/checklist`, `cfg/plan`, `cfg/receive` i `checks/*` istnieją w starszych danych, ale strona ich nie używa. `cfg/receive` w kopii zapasowej jest przy wczytywaniu pomijany bez błędu |
 
 Kopia zapasowa: `{ "app": "druzyna-siatkowka", "version": 1, "exported": data ISO, "data": { kolekcja: { id: dokument } } }`. Przy wczytywaniu przyjmowane są tylko identyfikatory `[A-Za-z0-9_-]{1,40}` i dokumenty-obiekty. W trybie Supabase wczytuje ją tylko trener: dokumenty trafiają do tabeli `docs` paczkami po 200 (nadpisują te o tych samych id), a filmy inne niż linki są pomijane, bo pliki nie są częścią kopii.
 
@@ -922,7 +901,7 @@ Komunikaty: „Zły login albo hasło.” (także nieznany login), „Wpisz popr
 
 | Kto | Może |
 |---|---|
-| Trener | wszystko: skład, ustawienie wyjściowe, zapis pozycji przyjęcia dla drużyny, kalendarz, rywale, mecze, usuwanie dowolnych filmów, zakładka „Panel trenera” |
+| Trener | wszystko: skład, ustawienie wyjściowe, kalendarz, rywale, mecze, usuwanie dowolnych filmów, zakładka „Panel trenera” |
 | Statystyk (przełącznik w Panelu trenera) | jak zawodnik, a do tego dodawanie, zapis, kontynuowanie, anulowanie i usuwanie meczów |
 | Zawodnik | oglądać wszystkie zakładki poza Panelem trenera; zaznaczać tylko własną obecność; dodawać filmy i usuwać własne; zmieniać zawodników na boisku i przesuwać pozycje przyjęcia w podglądzie na swoim urządzeniu (punkty 4.3 i 4.7) |
 
