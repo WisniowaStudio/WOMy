@@ -1075,7 +1075,7 @@ Funkcje dla strony: `create_team`, `my_session`, `touch_login`, `player_lookup`,
 
 ### 13.8 Migracje
 
-Wklejane po kolei w SQL Editor: `001_tabele.sql`, `002_uprawnienia.sql`, `003_funkcje.sql`, `004_wyzwalacze.sql`, `005_filmy.sql`, `006_realtime.sql`, `007_email_trenera.sql`, `008_komentarze.sql` (kolekcja `comments`, uprawnienia do komentarzy i ich usuwanie razem z filmem). Każdy plik da się wkleić ponownie bez błędu (`if not exists`, `create or replace`, `drop policy if exists`).
+Wklejane po kolei w SQL Editor: `001_tabele.sql`, `002_uprawnienia.sql`, `003_funkcje.sql`, `004_wyzwalacze.sql`, `005_filmy.sql`, `006_realtime.sql`, `007_email_trenera.sql`, `008_komentarze.sql` (kolekcja `comments`, uprawnienia do komentarzy i ich usuwanie razem z filmem). Każdy plik da się wkleić ponownie bez błędu (`if not exists`, `create or replace`, `drop policy if exists`). Polityki tabeli `docs` nie czytają tabeli `docs` wprost, bo baza odrzuca wtedy każdy zapis błędem „infinite recursion detected in policy”; to, czy komentowany film jest w drużynie, sprawdza funkcja `clip_in_team(team, clip)` (security definer, dostęp tylko dla zalogowanych).
 
 ### 13.9 Gotowe, gdy
 

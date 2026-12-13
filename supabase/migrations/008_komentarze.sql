@@ -27,6 +27,19 @@ $$;
 alter table public.docs add constraint docs_coll_check
   check (coll in ('players', 'events', 'matches', 'rivals', 'cfg', 'checks', 'clips', 'comments'));
 
+-- 2a. Czy film jest w drużynie. Funkcja security definer czyta tabelę docs z pominięciem RLS:
+--     zapytanie o docs wprost w polityce docs kończy się błędem „infinite recursion detected in policy”
+--     i blokuje każdy zapis do docs.
+create or replace function public.clip_in_team(t uuid, cid text)
+returns boolean
+language sql stable security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.docs where team_id = t and coll = 'clips' and id = cid)
+$$;
+revoke all on function public.clip_in_team(uuid, text) from public, anon;
+grant execute on function public.clip_in_team(uuid, text) to authenticated;
+
 -- 2. docs: dodawanie
 --   trener: wszystko; statystyk: mecze; każdy członek: film podpisany swoim id (by = jego id zawodnika)
 --   oraz komentarz podpisany swoim id (1–300 znaków) do filmu, który jest w drużynie
@@ -43,10 +56,7 @@ create policy docs_insert on public.docs
           and data ->> 'by' = (select public.my_player())
           and jsonb_typeof(data -> 'text') = 'string'
           and char_length(btrim(data ->> 'text')) between 1 and 300
-          and exists (select 1 from public.docs f
-                       where f.team_id = docs.team_id
-                         and f.coll = 'clips'
-                         and f.id = docs.data ->> 'clip'))
+          and public.clip_in_team(team_id, data ->> 'clip'))
     )
   );
 
