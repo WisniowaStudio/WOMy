@@ -20,6 +20,17 @@ $$;
 revoke all on function public.my_role() from public, anon, authenticated;
 grant execute on function public.my_role() to authenticated;
 
+-- 2a. Czy film jest w drużynie (to samo co w 008; tutaj też, żeby plik działał sam)
+create or replace function public.clip_in_team(t uuid, cid text)
+returns boolean
+language sql stable security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.docs where team_id = t and coll = 'clips' and id = cid)
+$$;
+revoke all on function public.clip_in_team(uuid, text) from public, anon;
+grant execute on function public.clip_in_team(uuid, text) to authenticated;
+
 -- 3. docs: dodawanie
 --   trener: wszystko; każdy członek: mecze, film podpisany swoim id
 --   oraz komentarz podpisany swoim id (1–300 znaków) do filmu, który jest w drużynie
