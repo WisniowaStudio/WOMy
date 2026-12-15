@@ -25,6 +25,7 @@ W menu po lewej otwórz **SQL Editor** → **New query**. Wklej po kolei zawarto
 | 6 | `006_realtime.sql` | zmiany widoczne u wszystkich na żywo |
 | 7 | `007_email_trenera.sql` | e-mail trenera do linku „Nie pamiętam hasła” |
 | 8 | `008_komentarze.sql` | komentarze pod filmami w Highlights |
+| 9 | `009_mecze_dla_wszystkich.sql` | bez roli Statystyk: mecze dodaje i nagrywa każdy w drużynie |
 
 Plik `008_komentarze.sql` dodaje komentarze pod filmami: każdy członek drużyny komentuje i usuwa swoje komentarze, trener może usunąć każdy, a usunięcie filmu usuwa też jego komentarze.
 

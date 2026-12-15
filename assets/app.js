@@ -391,7 +391,7 @@ const SBCFG = isObj(window.WOMY_SUPABASE) ? window.WOMY_SUPABASE : {};
 const SB = {
   on: typeof SBCFG.url === 'string' && !!SBCFG.url.trim() && typeof SBCFG.anonKey === 'string' && !!SBCFG.anonKey.trim(),
   client: null,
-  ses: null,          // { team_id, code, team_name, role: 'coach' | 'stat' | 'player', player_id, login }
+  ses: null,          // { team_id, code, team_name, role: 'coach' | 'player', player_id, login }
   email: '',          // e-mail zalogowanego konta
   chan: null,         // kanał Realtime
   buffer: null,       // zmiany z Realtime, które przyszły w trakcie wczytywania
@@ -403,7 +403,7 @@ const SB = {
   ts: {}              // 'kolekcja/id' -> czas ostatniej znanej zmiany (ms)
 };
 const PLAYER_DOMAIN = '@gracze.womy.app';
-const ROLE_NAME = { coach: 'Trener', stat: 'Statystyk', player: 'Zawodnik' };
+const ROLE_NAME = { coach: 'Trener', player: 'Zawodnik' };
 
 /* Rola zalogowanej osoby. 'local' = tryb bez logowania (wszystko wolno, jak dawniej). */
 function role() {
@@ -412,7 +412,7 @@ function role() {
 }
 const isCoach = () => role() === 'coach';
 const canEdit = () => { const r = role(); return r === 'local' || r === 'coach'; };            // skład, kalendarz, rywale, boisko
-const canMatch = () => { const r = role(); return r === 'local' || r === 'coach' || r === 'stat'; };  // zapis meczów
+const canMatch = () => { const r = role(); return r === 'local' || r === 'coach' || r === 'player'; };  // zapis meczów: każdy w drużynie
 
 /* Ekran logowania */
 const AUTH = { gate: SB.on, screen: 'loading', busy: false, msg: '', info: '', first: null, created: null, recovery: false, linkErr: '' };
@@ -583,7 +583,7 @@ function sbStart() {
   } catch (e) { /* bez Realtime dane i tak się wczytają */ }
   sbLoad();
 }
-/* Rola mogła się zmienić (np. trener nadał „Statystyk”), a konto mogło zostać zresetowane */
+/* Rola mogła się zmienić, a konto mogło zostać zresetowane */
 function sbRecheck() {
   if (store.mode !== 'supabase' || !SB.ses) return;
   rpc('my_session').then(s => {
@@ -644,7 +644,7 @@ function initSupabase() {
   });
   setInterval(() => {
     if (store.mode !== 'supabase' || document.visibilityState !== 'visible') return;
-    sbRecheck();                                           // nowa rola (Statystyk) bez odświeżania strony
+    sbRecheck();                                           // zmiana konta bez odświeżania strony
     if (UI.tab === 'highlights') requestRender();          // odnowienie podpisanych adresów filmów
   }, 120000);
 }
@@ -1887,7 +1887,7 @@ function byMatchDesc(a, b) {
   return x < y ? 1 : x > y ? -1 : 0;
 }
 function activeMatch() {
-  if (!canMatch()) return null;        // zapis meczu tylko dla trenera i statystyka
+  if (!canMatch()) return null;        // zapis meczu: każdy w drużynie
   const m = UI.am && D.matches[UI.am];
   return m && !m.done ? m : null;
 }
@@ -3656,7 +3656,7 @@ function loadAccounts(force) {
   if (!force && ACC.list && Date.now() - ACC.at < 30000) return;
   ACC.loading = true;
   const done = () => { ACC.loading = false; ACC.at = Date.now(); if (UI.tab === 'trener') renderView('trener'); };
-  SB.client.from('accounts').select('player_id,login,user_id,is_stat,last_login').eq('team_id', SB.ses.team_id).then(r => {
+  SB.client.from('accounts').select('player_id,login,user_id,last_login').eq('team_id', SB.ses.team_id).then(r => {
     if (r.error) ACC.err = true;
     else {
       ACC.err = false;
@@ -3676,7 +3676,7 @@ function accRowHTML(p, a) {
   const last = a.last_login ? 'ostatnie logowanie ' + whenTxt(a.last_login) : 'jeszcze bez logowania';
   return '<li><div class="acc-who"><b>' + esc(plabel(p)) + '</b><small><span class="' + (a.user_id ? 'acc-ok' : 'acc-wait') + '">' + st + '</span> · ' + esc(last) + '</small></div>' +
     '<label class="acc-login">Login<input data-chg="login" data-id="' + esc(p.id) + '" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(a.login) + '"></label>' +
-    '<div class="acc-acts"><button type="button" class="tg" data-act="pstat" data-id="' + esc(p.id) + '" aria-pressed="' + !!a.is_stat + '">Statystyk</button>' +
+    '<div class="acc-acts">' +
     '<button type="button" class="x" data-act="preset" data-id="' + esc(p.id) + '" data-cf data-confirm="Na pewno zresetować?">Resetuj hasło</button></div></li>';
 }
 /* E-mail trenera: tylko do linku „Nie pamiętam hasła” (nie do logowania) */
@@ -3718,7 +3718,7 @@ VIEWS.trener = function () {
     mailHTML(busy) + '</div></section>';
 
   h += '<section class="card tp-sec"><h3>Konta zawodników</h3>' +
-    '<p class="note">Login nadaje się sam, gdy dodajesz zawodnika w Składzie (unikalny na całej stronie, więc czasem z inicjałem albo numerem). Podaj go zawodnikowi razem z hasłem grupowym. „Statystyk” może też zapisywać mecze. „Resetuj hasło” przywraca logowanie hasłem grupowym.</p>';
+    '<p class="note">Login nadaje się sam, gdy dodajesz zawodnika w Składzie (unikalny na całej stronie, więc czasem z inicjałem albo numerem). Podaj go zawodnikowi razem z hasłem grupowym. „Resetuj hasło” przywraca logowanie hasłem grupowym.</p>';
   if (!pl.length) h += '<p class="empty">Dodaj zawodników w zakładce <a href="#sklad">Skład</a>, a tu pojawią się ich konta.</p>';
   else if (!ACC.list) {
     h += ACC.err ? '<p class="empty">Nie udało się wczytać kont.</p><button type="button" data-act="accreload">Spróbuj ponownie</button>'
@@ -3792,21 +3792,6 @@ CHG.login = async el => {
     if (r && r.ok) toast('Nowy login: ' + r.login);
     else { a.login = old; toast(r && r.error === 'taken' ? 'Login „' + v + '” jest już zajęty.' : 'Nie udało się zmienić loginu.'); }
   } catch (e) { a.login = old; toast(MSG.saveErr); }
-  loadAccounts(true);
-};
-ACT.pstat = async el => {
-  if (!isCoach() || !ACC.list) return;
-  const id = el.dataset.id;
-  const a = ACC.list[id];
-  if (!a) return;
-  const on = !a.is_stat;
-  a.is_stat = on;
-  el.setAttribute('aria-pressed', String(on));
-  try {
-    const r = await rpc('set_stat', { p_player: id, p_on: on });
-    if (!r || !r.ok) throw r;
-    toast(on ? 'Statystyk: ' + plabel(P(id)) + '. Może zapisywać mecze.' : 'Odebrano rolę Statystyk: ' + plabel(P(id)) + '.');
-  } catch (e) { a.is_stat = !on; toast(MSG.saveErr); }
   loadAccounts(true);
 };
 ACT.preset = async el => {

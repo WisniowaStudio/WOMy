@@ -21,7 +21,7 @@
 | `assets/style.css` | wszystkie style |
 | `assets/app.js` | cała logika |
 | `assets/config.js` | `window.WOMY_SUPABASE = { url: '', anonKey: '' }`. Puste wartości oznaczają tryb lokalny. Wpisany adres projektu i publiczny klucz anon (albo publishable) włączają tryb Supabase (rozdział 13). Nigdy nie wpisuje się tu klucza `service_role` ani `secret` |
-| `supabase/migrations/001_tabele.sql` … `008_komentarze.sql` | kod SQL dla bazy Supabase, wklejany po kolei w SQL Editor (punkt 13.8). Każdy plik zaczyna się krótkim komentarzem po polsku i można go wkleić ponownie bez błędu |
+| `supabase/migrations/001_tabele.sql` … `009_mecze_dla_wszystkich.sql` | kod SQL dla bazy Supabase, wklejany po kolei w SQL Editor (punkt 13.8). Każdy plik zaczyna się krótkim komentarzem po polsku i można go wkleić ponownie bez błędu |
 | `SUPABASE.md` | instrukcja po polsku: założenie projektu, kolejność migracji, wyłączenie „Confirm email”, gdzie znaleźć adres i klucz, adres strony i poczta dla linku „Nie pamiętam hasła”, jak sprawdzić działanie, przejście drużyn ze starszej wersji, usypianie darmowego projektu |
 | `assets/icon.svg` | ikona 512×512: granatowy kwadrat `#123b73` z zaokrągleniem 112, na nim pomarańczowe boisko `#ef8a3a` z ciemniejszym pasem przy siatce `#e67d2e`, biała siatka u góry i żółta piłka `#ffd23f` z białą obwódką i granatowymi szwami |
 | `manifest.webmanifest` | nazwa „Centrum drużyny siatkówki”, krótka nazwa „Drużyna”, `lang` pl, `display` standalone, `start_url` i `scope` „./”, tło `#ffffff`, kolor motywu `#123b73`, ikona `assets/icon.svg` (`sizes` any) |
@@ -296,7 +296,7 @@ W trybie Supabase po zalogowaniu stan pokazuje pierwsze cztery teksty.
 
 Od góry:
 
-1. **Karta osoby:** znaczek 46 px (jak w nagłówku), obok pogrubione imię i nazwisko (dla trenera „Trener”, gdy nikt nie jest wybrany „Kim jesteś?”) i szary opis: rola i pozycje, np. „Zawodnik · Przyjmujący, Libero” („Statystyk · …” w trybie Supabase, „Trener” albo „Trener · login *login*”; bez wyboru „Wybierz siebie z listy.”).
+1. **Karta osoby:** znaczek 46 px (jak w nagłówku), obok pogrubione imię i nazwisko (dla trenera „Trener”, gdy nikt nie jest wybrany „Kim jesteś?”) i szary opis: rola i pozycje, np. „Zawodnik · Przyjmujący, Libero” („Trener” albo „Trener · login *login*”; bez wyboru „Wybierz siebie z listy.”).
    - tryb Supabase: po prawej przycisk „Wyloguj” (działa od razu, bez pytania),
    - tryb lokalny i wspólny: zamiast niego pole „Jestem” (`#meSel`): „— wybierz —”, zawodnicy jako „#7 Imię Nazwisko” (według numeru), na końcu „Trener”. Wybór zapamiętuje urządzenie (localStorage `me`).
 
@@ -379,7 +379,7 @@ Ustawienie przy przyjęciu zagrywki jest stałe: pochodzi tylko z tabeli w punkc
 
 **Kiedy wolno przesuwać**
 
-- Kłódka działa tak samo dla wszystkich: trenera, statystyka, zawodnika i trybu bez logowania.
+- Kłódka działa tak samo dla wszystkich: trenera, zawodnika i trybu bez logowania.
 - Stan kłódki dotyczy tylko tego urządzenia i nie jest nigdzie zapisywany. Otwarcie u jednej osoby nic nie zmienia u innych. Po wejściu na stronę (także po odświeżeniu) kłódka jest zamknięta.
 - Przeciąganie działa tylko w trybie „Przyjęcie zagrywki” przy otwartej kłódce. Wtedy kursor nad żetonem to „łapka”, a przewijanie dotykiem na boisku jest wyłączone. W pozostałych przypadkach dotyk przewija stronę.
 - Próba przeciągnięcia przy zamkniętej kłódce pokazuje komunikat „Pozycje są zablokowane. Kliknij kłódkę, żeby je przesuwać.”
@@ -494,7 +494,7 @@ Działa w trybach „Strefy” i „Przyjęcie zagrywki”.
 
 ### 4.7 Ołówek i podgląd zmian (`#editbtn`)
 
-Ołówek pozwala sprawdzić na boisku inny skład bez zmieniania składu drużyny. Widzi go i może go używać każdy: trener, statystyk, zawodnik oraz tryb bez logowania.
+Ołówek pozwala sprawdzić na boisku inny skład bez zmieniania składu drużyny. Widzi go i może go używać każdy: trener, zawodnik oraz tryb bez logowania.
 
 **Ołówek**
 
@@ -648,7 +648,7 @@ Widok zapisu otwiera się na `#mecz`, gdy urządzenie ma aktywny mecz. Na komput
 - **Zakończenie meczu** zapisuje `done: true`, czyści aktywny mecz na urządzeniu i otwiera szczegóły tego meczu (`#mecz/<id>`).
 - **Wpisy spoza obecnych przycisków** (np. atak −1 albo zagrywka bez punktu, powód punktu wybrany osobno, akcje usuniętego zawodnika) zostają w danych i liczą się w statystykach jak każde inne.
 
-**W trybie Supabase** mecze zapisują i usuwają trener oraz statystyk. Zawodnik nie widzi „Nowy mecz”, „Kontynuuj” ani „Usuń mecz”; przy trwającym meczu ma „Podgląd”.
+**W trybie Supabase** mecze dodaje, nagrywa, kontynuuje, anuluje i usuwa każdy członek drużyny: trener i każdy zawodnik. Nie ma osobnej roli do zapisu meczów.
 
 ---
 
@@ -811,7 +811,7 @@ Przyciski: główny „Dodaj” oraz szary tekstowy „Anuluj”.
 
 Kolejność: nadchodzące (dziś i później) według daty i godziny. Bez nich: „Brak nadchodzących wydarzeń. Kliknij **Dodaj wydarzenie**, żeby dodać trening albo mecz.” Minione są w zwijanej karcie „Minione (N)”, od najnowszych.
 
-W trybie Supabase zawodnik i statystyk nie widzą „Dodaj wydarzenie”, formularza ani „Usuń”, a pusta lista to „Brak nadchodzących wydarzeń.”
+W trybie Supabase zawodnik nie widzi „Dodaj wydarzenie”, formularza ani „Usuń”, a pusta lista to „Brak nadchodzących wydarzeń.”
 
 ---
 
@@ -833,7 +833,7 @@ Nad nagłówkiem wiersz „‹ Więcej” (punkt 3.5). Nagłówek ekranu: „Ryw
 
 Bez rywali: „Kliknij **Dodaj rywala**, żeby dodać drużynę, z którą gracie na WOMY.”
 
-W trybie Supabase zawodnik i statystyk widzą karty tylko do odczytu: bez „Dodaj rywala” i „Usuń”, a zamiast pól wielowierszowych szary podpis pola i pod nim tekst z zachowaniem nowych wierszy (puste pole: szare „—”). Bez rywali: „Trener nie dodał jeszcze rywali.”
+W trybie Supabase zawodnik widzi karty tylko do odczytu: bez „Dodaj rywala” i „Usuń”, a zamiast pól wielowierszowych szary podpis pola i pod nim tekst z zachowaniem nowych wierszy (puste pole: szare „—”). Bez rywali: „Trener nie dodał jeszcze rywali.”
 
 ---
 
@@ -868,7 +868,7 @@ Nad tytułem wiersz „‹ Więcej” (punkt 3.5). Tytuł „Skład i ustawienie
    - Każda zmiana ustawienia wyjściowego (ręczna albo automatyczna) kończy podgląd zmian na boisku na wszystkich urządzeniach (punkt 4.7).
    - Pojawia się komunikat „Dodano do pierwszego składu: #n Imię Nazwisko (Rola)”, a przy kilku osobach są one wymienione po przecinku.
 
-**W trybie Supabase:** pola „Nazwa drużyny” i sekcji kopii zapasowej nie ma w Składzie (są w Panelu trenera). Zawodnik i statystyk widzą skład tylko do odczytu: bez „Dodaj”, ołówków i edycji; pusta lista to „Trener nie dodał jeszcze zawodników.” Dodanie zawodnika przez trenera od razu zakłada mu konto z loginem (punkt 13.2).
+**W trybie Supabase:** pola „Nazwa drużyny” i sekcji kopii zapasowej nie ma w Składzie (są w Panelu trenera). Zawodnik widzi skład tylko do odczytu: bez „Dodaj”, ołówków i edycji; pusta lista to „Trener nie dodał jeszcze zawodników.” Dodanie zawodnika przez trenera od razu zakłada mu konto z loginem (punkt 13.2).
 
 3. **„Kopia zapasowa i przenoszenie danych”** (osobna karta):
    - opis: „Pobierz plik z całą drużyną (skład, kalendarz, mecze, rywale, lista filmów bez samych nagrań) i wyślij go innym, np. na grupie. Po wczytaniu pliku ich strona będzie miała te same dane. Wpisy o tych samych nazwach zostaną nadpisane.”,
@@ -916,7 +916,7 @@ Nad tytułem wiersz „‹ Więcej” (punkt 3.5). Tytuł „Skład i ustawienie
 | tryb Supabase: film za duży / zły typ | „Film ma *X* MB, a limit to 50 MB. Skróć go w telefonie albo dodaj jako link.” / „To nie jest plik wideo.” |
 | tryb Supabase: usunięcie filmu nieudane | „Nie udało się usunąć filmu. Może go usunąć tylko osoba, która go dodała, albo trener.” |
 | tryb Supabase: wczytano kopię | „Wczytano N wpisów.”, a gdy w kopii były wgrane pliki: dopisek „ Pominięte filmy z plikami: N.” |
-| Panel trenera | „Nowy login: *login*”, „Twój nowy login: *login*”, „E-mail zapisany. Na niego przyjdzie link, gdy zapomnisz hasła.”, „Ten e-mail ma już inne konto. Wpisz inny.”, „To jest już Twój e-mail.”, „Wpisz obecne hasło trenera.”, „Login „*login*” jest już zajęty.”, „Login może mieć od 1 do 30 znaków, bez spacji i znaków @ / \.”, „Statystyk: *#n Imię Nazwisko*. Może zapisywać mecze.”, „Odebrano rolę Statystyk: *#n Imię Nazwisko*.”, „Hasło zresetowane. *Imię Nazwisko* zaloguje się znowu hasłem grupowym.”, „Nie udało się zresetować hasła. Spróbuj ponownie.”, „Hasło grupowe zmienione. Konta z własnym hasłem działają dalej.”, „Hasło trenera zmienione.”, „Obecne hasło jest nieprawidłowe.”, „Wpisz dokładnie nazwę drużyny, żeby ją usunąć.”, „Nie udało się usunąć drużyny. Spróbuj ponownie.” |
+| Panel trenera | „Nowy login: *login*”, „Twój nowy login: *login*”, „E-mail zapisany. Na niego przyjdzie link, gdy zapomnisz hasła.”, „Ten e-mail ma już inne konto. Wpisz inny.”, „To jest już Twój e-mail.”, „Wpisz obecne hasło trenera.”, „Login „*login*” jest już zajęty.”, „Login może mieć od 1 do 30 znaków, bez spacji i znaków @ / \.”, „Hasło zresetowane. *Imię Nazwisko* zaloguje się znowu hasłem grupowym.”, „Nie udało się zresetować hasła. Spróbuj ponownie.”, „Hasło grupowe zmienione. Konta z własnym hasłem działają dalej.”, „Hasło trenera zmienione.”, „Obecne hasło jest nieprawidłowe.”, „Wpisz dokładnie nazwę drużyny, żeby ją usunąć.”, „Nie udało się usunąć drużyny. Spróbuj ponownie.” |
 | logowanie | „Skopiowano. Zapisz to w bezpiecznym miejscu.”, „Hasło ustawione. Od teraz logujesz się nim.”, „Nowe hasło zapisane.” |
 
 ---
@@ -1015,17 +1015,16 @@ Komunikaty: „Zły login albo hasło.” (także nieznany login), „Wpisz popr
 | Kto | Może |
 |---|---|
 | Trener | wszystko: skład, ustawienie wyjściowe, kalendarz, rywale, mecze, usuwanie dowolnych filmów i komentarzy, przypięte komentarze pod filmami, zakładka „Panel trenera” |
-| Statystyk (przełącznik w Panelu trenera) | jak zawodnik, a do tego dodawanie, zapis, kontynuowanie, anulowanie i usuwanie meczów |
-| Zawodnik | oglądać wszystkie zakładki poza Panelem trenera; zaznaczać tylko własną obecność; dodawać filmy i usuwać własne; komentować każdy film i usuwać własne komentarze (komentarz zawodnika nigdy nie jest przypięty); zmieniać zawodników na boisku i przesuwać pozycje przyjęcia w podglądzie na swoim urządzeniu (punkty 4.3 i 4.7) |
+| Zawodnik | oglądać wszystkie zakładki poza Panelem trenera; zaznaczać tylko własną obecność; dodawać, nagrywać, kontynuować, anulować i usuwać mecze; dodawać filmy i usuwać własne; komentować każdy film i usuwać własne komentarze (komentarz zawodnika nigdy nie jest przypięty); zmieniać zawodników na boisku i przesuwać pozycje przyjęcia w podglądzie na swoim urządzeniu (punkty 4.3 i 4.7) |
 
 Jak to sprawdza baza (RLS włączone na wszystkich tabelach, domyślnie wszystko zabronione):
 
 | Tabela / operacja | Kto |
 |---|---|
 | `docs` odczyt | członkowie tej drużyny |
-| `docs` dodanie | trener; statystyk w `matches`; każdy członek w `clips`, gdy `data.by` to on sam; każdy członek w `comments`, gdy `data.by` to on sam, `data.text` ma 1–300 znaków, a film `data.clip` jest w `clips` tej drużyny (zawodnik nie doda komentarza z `by` = `trener`, więc przypięcia nie da się podrobić) |
-| `docs` zmiana | trener; statystyk w `matches` (komentarzy nie zmienia nikt poza trenerem) |
-| `docs` usunięcie | trener; statystyk w `matches`; autor filmu w `clips`; autor komentarza w `comments` |
+| `docs` dodanie | trener; każdy członek w `matches`; każdy członek w `clips`, gdy `data.by` to on sam; każdy członek w `comments`, gdy `data.by` to on sam, `data.text` ma 1–300 znaków, a film `data.clip` jest w `clips` tej drużyny (zawodnik nie doda komentarza z `by` = `trener`, więc przypięcia nie da się podrobić) |
+| `docs` zmiana | trener; każdy członek w `matches` (komentarzy nie zmienia nikt poza trenerem) |
+| `docs` usunięcie | trener; każdy członek w `matches`; autor filmu w `clips`; autor komentarza w `comments` |
 | obecność | funkcja `set_attendance`: zmienia tylko `att[własne id]` (wartości `tak`, `nie` albo puste) |
 | `teams` odczyt | członkowie tej drużyny; zmiany tylko przez funkcje |
 | `accounts` odczyt | trener tej drużyny; zmiany tylko przez funkcje |
@@ -1052,7 +1051,7 @@ Tylko dla zalogowanego trenera: na komputerze (od 1020 px) ostatnia pozycja pask
    - „Zmień hasło grupowe”: jedno pole (min. 6 znaków), przycisk „Zmień hasło grupowe”, notka, że konta z własnym hasłem działają dalej,
    - „Zmień hasło trenera”: „Obecne hasło”, „Nowe hasło”, „Powtórz nowe hasło”, przycisk „Zmień hasło trenera”. Obecne hasło jest sprawdzane ponownym zalogowaniem. Notka „Logujesz się loginem *login*.” Po udanej zmianie pola się czyszczą,
    - „E-mail do zmiany hasła”: pola „E-mail” (z obecnym adresem) i „Obecne hasło trenera” obok siebie, przycisk „Zapisz e-mail”, pod nim notka „Gdy zapomnisz hasła trenera, kliknij „Nie pamiętam hasła” na ekranie logowania: link przyjdzie na ten adres. Nie służy do logowania i nikt go nie widzi. Zmiana działa od razu.” Zapis od razu, bez linku potwierdzającego; złe hasło: „Obecne hasło jest nieprawidłowe.” Gdy trener nie ma e-maila (drużyna ze starszej wersji): pole jest puste, nad nim czerwona ramka „Nie masz jeszcze e-maila. Wpisz go, żeby nie stracić dostępu do drużyny.”, a przycisk jest wyróżniony.
-3. **„Konta zawodników”:** notka i lista wszystkich zawodników (kolejność jak w Składzie). Wiersz: pogrubione „#n Imię Nazwisko”, pod nim stan („Ma własne hasło” na zielono albo „Czeka na pierwsze logowanie”) i „ostatnie logowanie 12 gru, 18:05” albo „jeszcze bez logowania”; pole „Login” (zapis po wyjściu z pola); przełącznik „Statystyk”; tekstowy czerwony „Resetuj hasło” z potwierdzeniem „Na pewno zresetować?”. Na telefonie elementy wiersza są jeden pod drugim. Bez zawodników: „Dodaj zawodników w zakładce Skład, a tu pojawią się ich konta.” Lista odświeża się przy wejściu do zakładki (nie częściej niż co 30 s) i po każdej zmianie.
+3. **„Konta zawodników”:** notka i lista wszystkich zawodników (kolejność jak w Składzie). Wiersz: pogrubione „#n Imię Nazwisko”, pod nim stan („Ma własne hasło” na zielono albo „Czeka na pierwsze logowanie”) i „ostatnie logowanie 12 gru, 18:05” albo „jeszcze bez logowania”; pole „Login” (zapis po wyjściu z pola); tekstowy czerwony „Resetuj hasło” z potwierdzeniem „Na pewno zresetować?”. Na telefonie elementy wiersza są jeden pod drugim. Bez zawodników: „Dodaj zawodników w zakładce Skład, a tu pojawią się ich konta.” Lista odświeża się przy wejściu do zakładki (nie częściej niż co 30 s) i po każdej zmianie.
 4. **„Kopia zapasowa i przenoszenie danych”** (przeniesiona ze Składu, punkt 12.2).
 5. **„Konto”:** przycisk „Wyloguj”.
 6. **„Usuń drużynę”** (czerwonawe tło `--errbg`): opis „Usuwa wszystkie dane drużyny, pliki filmów oraz konta zawodników i trenera. Tego nie da się cofnąć.”, pole „Wpisz nazwę drużyny, żeby potwierdzić” i czerwony przycisk „Usuń drużynę” (pierwsze kliknięcie: „Na pewno? Kliknij jeszcze raz”). Nazwa musi się zgadzać bez względu na wielkość liter. Usuwa pliki z bucketu, potem drużynę (z dokumentami, kontami i użytkownikami Auth zawodników i trenerów), wylogowuje i pokazuje „Drużyna usunięta razem z danymi, filmami i wszystkimi kontami.”
@@ -1063,7 +1062,7 @@ Tylko dla zalogowanego trenera: na komputerze (od 1020 px) ostatnia pozycja pask
 |---|---|
 | `teams` | `id`, `code` (unikalny), `name`, `created_by`, `created_at` |
 | `team_secrets` | `team_id`, `group_hash` (bcrypt), `updated_at` |
-| `accounts` | konto zawodnika: `team_id`, `player_id`, `login` (unikalny na całej stronie bez względu na wielkość liter), `auth_key` (losowy uuid w adresie e-mail), `user_id` (puste = czeka na pierwsze logowanie), `is_stat`, `last_login` |
+| `accounts` | konto zawodnika: `team_id`, `player_id`, `login` (unikalny na całej stronie bez względu na wielkość liter), `auth_key` (losowy uuid w adresie e-mail), `user_id` (puste = czeka na pierwsze logowanie), `is_stat` (zawsze `false`, nieużywane), `last_login` |
 | `coaches` | konto trenera: `id`, `team_id`, `login` (unikalny na całej stronie razem z loginami zawodników), `auth_key` (losowy uuid w adresie konta), `user_id`, `last_login` (oraz puste już `recovery_hash` i `pending_key` ze starszej wersji). E-mail trenera jest tylko w Supabase Auth. Bez dostępu z API |
 | `members` | kto należy do drużyny: `team_id`, `user_id` (unikalny), `role` (`coach`/`player`), `player_id` |
 | `login_attempts` | nieudane hasła grupowe, hasła trenera i nieznane loginy: klucz: login małymi literami albo „T/<id drużyny>” (limit drużyny) i czas |
@@ -1071,11 +1070,11 @@ Tylko dla zalogowanego trenera: na komputerze (od 1020 px) ostatnia pozycja pask
 
 Wyzwalacze: `docs` dostaje `updated_at` i `updated_by` przy każdym zapisie; dodanie zawodnika zakłada konto z loginem; zmiana `cfg/team` zmienia nazwę w `teams`; usunięcie zawodnika usuwa jego konto i użytkownika Auth; usunięcie filmu (`clips`) usuwa jego komentarze (`comments`), także gdy film usuwa ktoś, kto nie jest autorem komentarzy (funkcja `docs_clip_comments`, SECURITY DEFINER).
 
-Funkcje dla strony: `create_team`, `my_session`, `touch_login`, `player_lookup`, `player_check_group`, `coach_email` i `login_available` (także bez logowania), `player_claim`, `doc_merge`, `set_attendance`, oraz tylko dla trenera `set_group_password`, `set_coach_email`, `set_login`, `set_coach_login`, `set_stat`, `reset_player`, `delete_team`.
+Funkcje dla strony: `create_team`, `my_session`, `touch_login`, `player_lookup`, `player_check_group`, `coach_email` i `login_available` (także bez logowania), `player_claim`, `doc_merge`, `set_attendance`, oraz tylko dla trenera `set_group_password`, `set_coach_email`, `set_login`, `set_coach_login`, `reset_player`, `delete_team`.
 
 ### 13.8 Migracje
 
-Wklejane po kolei w SQL Editor: `001_tabele.sql`, `002_uprawnienia.sql`, `003_funkcje.sql`, `004_wyzwalacze.sql`, `005_filmy.sql`, `006_realtime.sql`, `007_email_trenera.sql`, `008_komentarze.sql` (kolekcja `comments`, uprawnienia do komentarzy i ich usuwanie razem z filmem). Każdy plik da się wkleić ponownie bez błędu (`if not exists`, `create or replace`, `drop policy if exists`). Polityki tabeli `docs` nie czytają tabeli `docs` wprost, bo baza odrzuca wtedy każdy zapis błędem „infinite recursion detected in policy”; to, czy komentowany film jest w drużynie, sprawdza funkcja `clip_in_team(team, clip)` (security definer, dostęp tylko dla zalogowanych).
+Wklejane po kolei w SQL Editor: `001_tabele.sql`, `002_uprawnienia.sql`, `003_funkcje.sql`, `004_wyzwalacze.sql`, `005_filmy.sql`, `006_realtime.sql`, `007_email_trenera.sql`, `008_komentarze.sql` (kolekcja `comments`, uprawnienia do komentarzy i ich usuwanie razem z filmem), `009_mecze_dla_wszystkich.sql` (bez roli Statystyk: mecze dodaje, zmienia i usuwa każdy członek drużyny; `my_role()` zwraca tylko `coach` albo `player`). Każdy plik da się wkleić ponownie bez błędu (`if not exists`, `create or replace`, `drop policy if exists`). Polityki tabeli `docs` nie czytają tabeli `docs` wprost, bo baza odrzuca wtedy każdy zapis błędem „infinite recursion detected in policy”; to, czy komentowany film jest w drużynie, sprawdza funkcja `clip_in_team(team, clip)` (security definer, dostęp tylko dla zalogowanych).
 
 ### 13.9 Gotowe, gdy
 
